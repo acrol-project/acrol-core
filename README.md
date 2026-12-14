@@ -1,0 +1,43 @@
+# ACROL Core
+
+**Arkan's Custom Radio Open Loader** lets players add their own radio stations to a game: music, a logo, DJ host segments, station IDs, jingles and ads.
+
+This repository is the game-agnostic half of the project:
+
+- **`spec/`**: the Station Pack Format, the contract between pack authors and game backends.
+- **`Acrol.Core`**: models, pack loading and validation, and the interface every game backend implements.
+- **`acrol`**: the command-line authoring tool (`init`, `validate`, `build`).
+
+Game support lives in separate backend repositories. The first one is [acrol-gta5-enhanced](https://github.com/Harkansky/acrol-gta5-enhanced).
+
+## Status
+
+Early development. Nothing is usable yet.
+
+## How it works
+
+1. An author writes a **station pack**: a folder with a `station.json` manifest and audio files.
+2. `acrol build` normalizes loudness, transcodes the audio and writes a **built pack** that can be shared.
+3. A game backend compiles built packs into that game's own radio data, so the stations behave like the game's own.
+
+## Requirements
+
+- .NET 10 SDK to build.
+- [ffmpeg](https://ffmpeg.org/) on your `PATH` to run `acrol build`. It is not bundled. Players who only install built packs don't need it.
+
+## Building
+
+```
+dotnet build
+dotnet test
+```
+
+## Content policy
+
+This repository contains no copyrighted audio and no game assets. Examples and test data use audio generated in code. Only make and share packs with audio you have the right to use.
+
+## Licence
+
+[MIT](LICENSE). Credit is appreciated.
+
+ACROL is not affiliated with or endorsed by any game publisher.
