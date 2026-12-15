@@ -12,7 +12,7 @@ Game support lives in separate backend repositories. The first one is [acrol-gta
 
 ## Status
 
-Early development. Nothing is usable yet.
+Early development. The [Station Pack Format](spec/station-pack-v1.md) is drafted, and `acrol` can create an example pack and check packs. Building packs and playing them in a game are not available yet.
 
 ## How it works
 
@@ -30,6 +30,13 @@ Early development. Nothing is usable yet.
 ```
 dotnet build
 dotnet test
+```
+
+## Trying it
+
+```
+dotnet run --project src/Acrol.Cli -- example my-station
+dotnet run --project src/Acrol.Cli -- validate my-station
 ```
 
 ## Content policy

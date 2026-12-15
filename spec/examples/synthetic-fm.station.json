@@ -1,0 +1,39 @@
+{
+  "specVersion": "1.0",
+  "id": "synthetic-fm",
+  "name": "Synthetic FM",
+  "shortName": "Synth FM",
+  "version": "1.0.0",
+  "tagline": "Nothing but generated tones",
+  "frequency": "101.1 FM",
+  "genre": "electronic",
+  "language": "en",
+  "authors": ["ACROL"],
+  "logo": "logo.png",
+  "logoMono": "logo-mono.png",
+  "hosts": [
+    { "id": "buzz", "name": "Buzz" }
+  ],
+  "tracks": [
+    { "id": "tone-one", "file": "audio/track-1.wav", "title": "Test Tone One", "artist": "The Oscillators", "year": 2026, "introEndMs": 4000, "outroStartMs": 20000 },
+    { "id": "tone-two", "file": "audio/track-2.wav", "title": "Test Tone Two", "artist": "The Oscillators", "year": 2026 },
+    { "id": "tone-three", "file": "audio/track-3.wav", "title": "Test Tone Three", "artist": "Sine Language", "year": 2026, "weight": 0.5 }
+  ],
+  "segments": [
+    { "id": "intro-tone-one", "kind": "intro", "file": "audio/intro-1.wav", "host": "buzz", "tracks": ["tone-one"] },
+    { "id": "chatter-one", "kind": "chatter", "file": "audio/chatter-1.wav", "host": "buzz", "overlay": false }
+  ],
+  "idents": [
+    { "id": "ident-one", "kind": "jingle", "file": "audio/ident-1.wav" }
+  ],
+  "ads": [
+    { "id": "ad-one", "file": "audio/ad-1.wav" }
+  ],
+  "gameContent": { "ads": true, "news": true },
+  "rotation": {
+    "noRepeatWindow": 1,
+    "artistSeparation": 0,
+    "break": { "everyTracks": { "min": 2, "max": 4 }, "maxAds": 2 },
+    "probabilities": { "intro": 0.6, "chatter": 0.3 }
+  }
+}

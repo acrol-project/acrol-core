@@ -4,7 +4,9 @@ Every dependency is checked for compatibility with the MIT licence before it is 
 
 ## Shipped with ACROL Core
 
-None yet.
+| Package | Version | Licence | Copyright |
+|---|---|---|---|
+| Newtonsoft.Json | 13.0.3 | MIT | Copyright (c) 2007 James Newton-King |
 
 ## Build and test only (not shipped)
 
