@@ -12,7 +12,7 @@ Game support lives in separate backend repositories. The first one is [acrol-gta
 
 ## Status
 
-Early development. The [Station Pack Format](spec/station-pack-v1.md) is drafted, and `acrol` can create an example pack and check packs. Building packs and playing them in a game are not available yet.
+Early development. The [Station Pack Format](spec/station-pack-v1.md) is drafted, and `acrol` can create an example pack, check packs and build them. Playing them in a game is not available yet.
 
 ## How it works
 
@@ -23,7 +23,7 @@ Early development. The [Station Pack Format](spec/station-pack-v1.md) is drafted
 ## Requirements
 
 - .NET 10 SDK to build.
-- [ffmpeg](https://ffmpeg.org/) on your `PATH` to run `acrol build`. It is not bundled. Players who only install built packs don't need it.
+- [ffmpeg](https://ffmpeg.org/) 5.1 or newer on your `PATH` to run `acrol build`. It is not bundled. Players who only install built packs don't need it.
 
 ## Building
 
@@ -37,7 +37,7 @@ dotnet test
 ```
 dotnet run --project src/Acrol.Cli -- example my-station
 dotnet run --project src/Acrol.Cli -- validate my-station
-```
+dotnet run --project src/Acrol.Cli -- build my-station```
 
 ## Content policy
 

@@ -1,0 +1,204 @@
+using System.Buffers.Binary;
+using System.Globalization;
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
+using Acrol.Core;
+using Acrol.Core.Model;
+using Acrol.Core.Packs;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+
+namespace Acrol.Cli.Building;
+
+public sealed record BuildResult(string File, LoadResult Check);
+
+/// <summary>Turns a source pack into a built pack: one .radiopack with even loudness, one audio format and computed fields.</summary>
+public sealed class PackBuilder(Ffmpeg ffmpeg, string toolVersion, Action<string> report)
+{
+    public const double TargetLufs = -16;
+    public const double MaxTruePeakDb = -1;
+    private const double StartCeilingDb = -1.5;     // Vorbis adds a little on top of the limiter's ceiling
+    private const int MaxAttempts = 8;
+    private const double LoudnessTolerance = 0.3;
+    private const double MaxExtraGainDb = 6;        // beyond this, limiting would audibly flatten the sound
+
+    /// <summary>Builds a pack that has already been loaded without errors.</summary>
+    public async Task<BuildResult> BuildAsync(string sourceFolder, StationPack pack, string outputFile, CancellationToken cancel)
+    {
+        if (pack.IsBuilt) throw new BuildException("This pack is already built. Run build on its source.");
+        outputFile = Path.GetFullPath(outputFile);
+        CheckOutput(outputFile, pack.Id);
+
+        string work = Path.Combine(Path.GetTempPath(), "acrol-build-" + Guid.NewGuid().ToString("N"));
+        string partial = outputFile + ".partial";
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(work, "audio"));
+            JObject manifest = ReadManifest(Path.Combine(sourceFolder, AcrolInfo.ManifestFileName));
+
+            await ConvertAudioAsync(sourceFolder, work, pack, manifest, cancel);
+            await CopyLogosAsync(sourceFolder, work, pack, manifest, cancel);
+            manifest["specVersion"] = AcrolInfo.SpecVersion;
+            manifest["build"] = new JObject
+            {
+                ["tool"] = "acrol",
+                ["toolVersion"] = toolVersion,
+                ["date"] = DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture),
+                ["contentHash"] = ContentHash(work, manifest),
+                ["loudnessTargetLufs"] = TargetLufs
+            };
+            await File.WriteAllTextAsync(Path.Combine(work, AcrolInfo.ManifestFileName), manifest.ToString(Formatting.Indented) + "\n", cancel);
+
+            Directory.CreateDirectory(Path.GetDirectoryName(outputFile)!);
+            WriteZip(work, partial);
+
+            // Lengths are known only now, so this can find problems the source could not show, such as an intro longer than its song.
+            LoadResult check = PackLoader.Load(partial);
+            if (!check.HasErrors) File.Move(partial, outputFile, overwrite: true);
+            return new BuildResult(outputFile, check);
+        }
+        finally
+        {
+            if (File.Exists(partial)) File.Delete(partial);
+            if (Directory.Exists(work)) Directory.Delete(work, recursive: true);
+        }
+    }
+
+    /// <summary>Building again replaces the previous result, but never another station or an unrelated file.</summary>
+    private static void CheckOutput(string file, string id)
+    {
+        if (!string.Equals(Path.GetExtension(file), AcrolInfo.PackExtension, StringComparison.OrdinalIgnoreCase))
+            throw new BuildException($"The output file must end with {AcrolInfo.PackExtension}.");
+        if (Directory.Exists(file)) throw new BuildException($"\"{file}\" is a folder.");
+        if (File.Exists(file) && PackLoader.Load(file).Pack?.Id != id)
+            throw new BuildException($"\"{file}\" exists and is not an earlier build of \"{id}\". Delete it or choose another name with --output.");
+    }
+
+    private static JObject ReadManifest(string path)
+    {
+        using var reader = new JsonTextReader(File.OpenText(path)) { DateParseHandling = DateParseHandling.None };
+        return JObject.Load(reader);
+    }
+
+    private async Task ConvertAudioAsync(string source, string work, StationPack pack, JObject manifest, CancellationToken cancel)
+    {
+        var jobs = new List<(AudioItem Item, JObject Json, string Target)>();
+        void Add(string list, string prefix, IReadOnlyList<AudioItem> items)
+        {
+            // The prefix also keeps ids such as "con" from becoming file names Windows refuses.
+            for (int i = 0; i < items.Count; i++) jobs.Add((items[i], (JObject)manifest[list]![i]!, $"audio/{prefix}-{items[i].Id}.ogg"));
+        }
+        Add("tracks", "track", pack.Tracks);
+        Add("segments", "segment", pack.Segments);
+        Add("idents", "ident", pack.Idents);
+        Add("ads", "ad", pack.Ads);
+
+        int done = 0;
+        var problems = new List<string>();
+        var options = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 2), CancellationToken = cancel };
+        await Parallel.ForEachAsync(jobs, options, async (job, token) =>
+        {
+            try
+            {
+                string target = Path.Combine(work, job.Target);
+                (Loudness before, Loudness after) = await ConvertAsync(Path.Combine(source, job.Item.File), target, job.Item.GainDb, token);
+                int ms = VorbisDurationMs(target);
+                lock (jobs)
+                {
+                    job.Json["file"] = job.Target;
+                    job.Json["durationMs"] = ms;
+                    job.Json["loudnessLufs"] = after.Lufs;
+                    job.Json["truePeakDb"] = after.TruePeakDb;
+                    report(string.Create(CultureInfo.InvariantCulture, $"[{++done}/{jobs.Count}] {job.Item.File}: {before.Lufs:0.0} -> {after.Lufs:0.0} LUFS, {ms / 1000.0:0.0} s{(after.Lufs < TargetLufs + job.Item.GainDb - 0.5 ? " (kept quieter: strong peaks)" : "")}"));
+                }
+            }
+            catch (BuildException e)
+            {
+                lock (jobs) problems.Add($"{job.Item.File}: {e.Message}");      // carry on, to report every bad file at once
+            }
+        });
+        if (problems.Count > 0) throw new BuildException(string.Join(Environment.NewLine, problems.Order(StringComparer.Ordinal)));
+    }
+
+    private async Task<(Loudness Before, Loudness After)> ConvertAsync(string source, string target, double gainDb, CancellationToken cancel)
+    {
+        Loudness before = await ffmpeg.MeasureAsync(source, cancel);
+        if (before.Lufs < -70) throw new BuildException("The file is silent, or too short to measure (0.4 s at least).");
+
+        double wanted = TargetLufs + gainDb;
+        double gain = wanted - before.Lufs, maxGain = gain + MaxExtraGainDb;
+        double ceiling = StartCeilingDb;
+        for (int attempt = 1; ; attempt++)
+        {
+            // Music that already has room is only turned up or down; the limiter steps in when peaks would not fit.
+            bool limit = before.TruePeakDb + gain > ceiling;
+            await ffmpeg.EncodeAsync(source, target, gain, limit ? ceiling : null, cancel);
+            Loudness after = await ffmpeg.MeasureAsync(target, cancel);
+            double excess = after.TruePeakDb - MaxTruePeakDb;
+
+            // Limiting takes some loudness away: make up for it, within reason. Spiky sound may stay a little quiet.
+            double missing = limit ? Math.Min(wanted - after.Lufs, maxGain - gain) : 0;
+            bool loudEnough = missing <= LoudnessTolerance;
+            if (excess <= 0 && (loudEnough || attempt == MaxAttempts)) return (before, after);
+            if (attempt == MaxAttempts) throw new BuildException($"Peaks stay above {MaxTruePeakDb} dB after {MaxAttempts} attempts.");
+            if (excess > 0) ceiling -= excess + 0.1;
+            if (!loudEnough) gain += missing;
+        }
+    }
+
+    private async Task CopyLogosAsync(string source, string work, StationPack pack, JObject manifest, CancellationToken cancel)
+    {
+        Copy("logo", pack.Logo, "logo.png");
+        if (pack.LogoMono != null) Copy("logoMono", pack.LogoMono, "logo-mono.png");
+        if (pack.LogoSmall != null) Copy("logoSmall", pack.LogoSmall, "logo-small.png");
+        else
+        {
+            await ffmpeg.ResizeAsync(Path.Combine(work, "logo.png"), Path.Combine(work, "logo-small.png"), 128, cancel);
+            manifest["logoSmall"] = "logo-small.png";
+        }
+
+        void Copy(string field, string from, string to)
+        {
+            File.WriteAllBytes(Path.Combine(work, to), File.ReadAllBytes(Path.Combine(source, from)));
+            manifest[field] = to;
+        }
+    }
+
+    private static IEnumerable<string> Files(string work) =>
+        Directory.GetFiles(work, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(work, f).Replace('\\', '/')).Order(StringComparer.Ordinal);
+
+    /// <summary>One hash over every file and the manifest without its build field.</summary>
+    private static string ContentHash(string work, JObject manifest)
+    {
+        var content = (JObject)manifest.DeepClone();
+        content.Remove("build");
+        var list = new StringBuilder();
+        foreach (string file in Files(work))
+        {
+            using FileStream s = File.OpenRead(Path.Combine(work, file));
+            list.Append(Convert.ToHexStringLower(SHA256.HashData(s))).Append(' ').Append(file).Append('\n');
+        }
+        list.Append(content.ToString(Formatting.None));
+        return "sha256:" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(list.ToString())));
+    }
+
+    private static void WriteZip(string work, string target)
+    {
+        using var zip = new ZipArchive(File.Create(target), ZipArchiveMode.Create);
+        foreach (string file in Files(work))
+            zip.CreateEntryFromFile(Path.Combine(work, file), file, file.EndsWith(".json", StringComparison.Ordinal) ? CompressionLevel.Optimal : CompressionLevel.NoCompression);
+    }
+
+    /// <summary>Length according to the last page of an Ogg Vorbis file at 48 kHz.</summary>
+    internal static int VorbisDurationMs(string file)
+    {
+        using FileStream s = File.OpenRead(file);
+        var tail = new byte[(int)Math.Min(s.Length, 65536 + 512)];      // a page is at most about 64 KB
+        s.Seek(-tail.Length, SeekOrigin.End);
+        s.ReadExactly(tail);
+        int page = tail.AsSpan().LastIndexOf("OggS"u8);
+        if (page < 0 || page + 14 > tail.Length) throw new BuildException("ffmpeg wrote an incomplete file.");
+        return (int)Math.Max(1, BinaryPrimitives.ReadInt64LittleEndian(tail.AsSpan(page + 6)) / 48);
+    }
+}

@@ -11,7 +11,7 @@ A pack is a folder with `station.json` at its top, or that folder zipped with th
 | | Source pack | Built pack |
 |---|---|---|
 | Made by | you | `acrol build` |
-| Audio | WAV, FLAC, MP3 or Ogg Vorbis | Ogg Vorbis, 48 kHz, loudness adjusted |
+| Audio | WAV, FLAC, MP3 or Ogg Vorbis | Ogg Vorbis, 48 kHz, stereo, loudness adjusted |
 | Computed fields | optional | required |
 | `build` field | absent | present |
 
@@ -62,7 +62,9 @@ Tracks, segments, idents and ads all have these.
 | `weight` | | How often it is picked compared with the others in its list. Default 1. |
 | `durationMs`, `loudnessLufs`, `truePeakDb` | built packs | Computed by `acrol build`. |
 
-`acrol build` adjusts every file to -16 LUFS with a true peak of at most -1 dBTP, then applies `gainDb`.
+`acrol build` brings every file to -16 LUFS plus its `gainDb`, with a true peak of at most -1 dBTP. Files with room for it are only turned up or down. A limiter holds back peaks that would not fit, and sound with very strong peaks may stay a little quieter.
+
+In a built pack `gainDb` is already part of the audio. A backend must not apply it again. The measured values describe the file in the pack.
 
 ## Hosts
 
@@ -124,6 +126,8 @@ In a game, the game's own scheduler decides what plays. These fields are wishes.
 ## Build
 
 Present in built packs only: `tool`, `toolVersion`, `date`, `contentHash` (`sha256:` and 64 hexadecimal digits) and `loudnessTargetLufs`.
+
+`contentHash` changes whenever the audio, the images or the manifest change, so a backend can tell whether a station needs compiling again. Treat it as an opaque value: how it is computed is not part of the format.
 
 ## What `acrol validate` reports
 

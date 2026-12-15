@@ -16,5 +16,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+      # Only runs the tests of "acrol build"; never shipped. Without it those tests are skipped.
+      - run: choco install ffmpeg --no-progress -y
       - run: dotnet build -c Release
       - run: dotnet test -c Release --no-build
