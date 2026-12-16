@@ -8,7 +8,7 @@ This repository is the game-agnostic half of the project:
 - **`Acrol.Core`**: models, pack loading and validation, and the interface every game backend implements.
 - **`acrol`**: the command-line authoring tool (`example`, `validate`, `build`).
 
-Game support lives in separate backend repositories. The first one is [acrol-gta5-enhanced](https://github.com/Harkansky/acrol-gta5-enhanced).
+Game support lives in separate backend repositories. The first one is [acrol-gta5-enhanced](https://github.com/acrol-project/acrol-gta5-enhanced).
 
 ## Status
 
@@ -17,7 +17,7 @@ Early development. The [Station Pack Format](spec/station-pack-v1.md) is drafted
 ## Guides
 
 - [Make your own station](docs/make-a-station.md)
-- [Install ACROL for GTA V Enhanced](https://github.com/Harkansky/acrol-gta5-enhanced/blob/main/docs/install.md)
+- [Install ACROL for GTA V Enhanced](https://github.com/acrol-project/acrol-gta5-enhanced/blob/main/docs/install.md)
 
 ## How it works
 
