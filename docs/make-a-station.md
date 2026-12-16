@@ -1,8 +1,10 @@
 # Make your own station
 
+> **There is an easier way.** The [ACROL app](https://github.com/acrol-project/acrol-app/releases/latest) has a station maker: drop in songs and a picture, and press **Build**. This guide is for making stations with commands and a text editor. Both work on the same kind of folder, so you can use either at any time.
+
 This guide takes you from a folder of songs to a finished station file. You need `acrol` and [ffmpeg](https://ffmpeg.org/) 5.1 or newer. To play stations in GTA V Enhanced, follow its [install guide](https://github.com/acrol-project/acrol-gta5-enhanced/blob/main/docs/install.md) first. ffmpeg is extra: `winget install Gyan.FFmpeg` installs it. Open a new PowerShell window afterwards.
 
-Commands are for PowerShell on Windows. If you would rather use a window, the [ACROL app](https://github.com/acrol-project/acrol-app) has a station maker that does all of this. It is still in development.
+Commands are for PowerShell on Windows.
 
 ## The short version
 
