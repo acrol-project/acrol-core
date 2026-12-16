@@ -1,9 +1,10 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 
-namespace Acrol.Cli.Building;
+namespace Acrol.Authoring;
 
 /// <summary>A problem the pack's author can act on. The message is shown as it is.</summary>
 public sealed class BuildException(string message) : Exception(message);
@@ -15,6 +16,9 @@ public readonly record struct Loudness(double Lufs, double TruePeakDb);
 /// <summary>Where the sound of a file starts and ends, in seconds, and how long the file is.</summary>
 public readonly record struct SoundPart(double Start, double End, double Length);
 
+/// <param name="Tags">The file's own labels, such as "title", by lower-case name.</param>
+public sealed record SoundInfo(TimeSpan Length, IReadOnlyDictionary<string, string> Tags);
+
 /// <summary>The few things we ask of the user's own ffmpeg.</summary>
 public sealed class Ffmpeg
 {
@@ -24,21 +28,70 @@ public sealed class Ffmpeg
 
     private Ffmpeg(string program) => _program = program;
 
+    /// <summary>Looks for ffmpeg where installers put it. Sees a new installation without restarting.</summary>
+    public static string? Locate()
+    {
+        var folders = new List<string?> { AppContext.BaseDirectory, Environment.GetEnvironmentVariable("PATH") };
+        if (OperatingSystem.IsWindows())
+        {
+            folders.Add(Environment.GetEnvironmentVariable("PATH", EnvironmentVariableTarget.User));
+            folders.Add(Environment.GetEnvironmentVariable("PATH", EnvironmentVariableTarget.Machine));
+            folders.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "WinGet", "Links"));
+        }
+        string name = OperatingSystem.IsWindows() ? "ffmpeg.exe" : "ffmpeg";
+        return folders.OfType<string>().SelectMany(f => f.Split(Path.PathSeparator)).Where(Path.IsPathFullyQualified)
+            .Select(f => Path.Combine(f, name)).FirstOrDefault(File.Exists);
+    }
+
     /// <summary>Finds ffmpeg and checks that it can write Vorbis and limit peaks.</summary>
     public static async Task<Ffmpeg> FindAsync(string program, CancellationToken cancel)
     {
         var ffmpeg = new Ffmpeg(program);
-        (int _, string encoders) = await ffmpeg.RunAsync(["-encoders"], cancel);
+        (int _, string encoders, _) = await ffmpeg.RunAsync(["-encoders"], cancel);
         if (!encoders.Contains(" libvorbis ")) throw new BuildException("This ffmpeg cannot write Ogg Vorbis (it lacks libvorbis). Install a full build.");
-        (int _, string limiter) = await ffmpeg.RunAsync(["-h", "filter=alimiter"], cancel);
+        (int _, string limiter, _) = await ffmpeg.RunAsync(["-h", "filter=alimiter"], cancel);
         if (!limiter.Contains(" latency ")) throw new BuildException("This ffmpeg is too old. Version 5.1 or newer is needed.");
         return ffmpeg;
+    }
+
+    /// <summary>Reads a file's length and its own labels.</summary>
+    public async Task<SoundInfo> DescribeAsync(string file, CancellationToken cancel)
+    {
+        (int code, string output, string log) = await RunAsync([.. Input(file), "-c", "copy", "-f", "ffmetadata", "-"], cancel);
+        Match length = Regex.Match(log, @"Duration: (\d+):(\d+):([\d.]+)");
+        if (code != 0) throw Unreadable(file, log);
+        return new SoundInfo(length.Success ? TimeSpan.FromSeconds(Number(length, 1) * 3600 + Number(length, 2) * 60 + Number(length, 3)) : TimeSpan.Zero, Tags(output));
+    }
+
+    /// <summary>Reads "name=value" lines, where a backslash makes the next character ordinary. The first value of a name counts.</summary>
+    internal static Dictionary<string, string> Tags(string text)
+    {
+        var tags = new Dictionary<string, string>();
+        foreach (Match m in Regex.Matches(text.Replace("\r\n", "\n"), @"^(?![;#\[])((?:\\[\s\S]|[^\\=\n])+)=((?:\\[\s\S]|[^\\\n])*)$", RegexOptions.Multiline))
+            tags.TryAdd(Plain(m.Groups[1].Value).ToLowerInvariant(), Plain(m.Groups[2].Value));
+        return tags;
+
+        static string Plain(string s) => Regex.Replace(s, @"\\([\s\S])", "$1");
+    }
+
+    /// <summary>Writes a file of a kind that packs do not take as FLAC, which loses nothing.</summary>
+    public async Task ConvertAsync(string source, string target, CancellationToken cancel)
+    {
+        (int code, _, string log) = await RunAsync([.. Input(source), "-c:a", "flac", "-f", "flac", "-y", target], cancel);
+        if (code != 0) throw Unreadable(source, log);
+    }
+
+    /// <summary>Writes a file as plain WAV, which every system can play.</summary>
+    public async Task DecodeAsync(string source, string target, CancellationToken cancel)
+    {
+        (int code, _, string log) = await RunAsync([.. Input(source), "-af", ToStereo, "-map_metadata", "-1", "-c:a", "pcm_s16le", "-f", "wav", "-y", target], cancel);
+        if (code != 0) throw Unreadable(source, log);
     }
 
     /// <summary>Measures a file as the stereo sound the pack will hold.</summary>
     public async Task<Loudness> MeasureAsync(string file, CancellationToken cancel)
     {
-        (int code, string log) = await RunAsync([.. Input(file), "-af", ToStereo + ",loudnorm=print_format=json", "-f", "null", "-"], cancel);
+        (int code, _, string log) = await RunAsync([.. Input(file), "-af", ToStereo + ",loudnorm=print_format=json", "-f", "null", "-"], cancel);
         if (code != 0) throw Unreadable(file, log);
         return new Loudness(Value("input_i"), Value("input_tp"));
 
@@ -59,7 +112,7 @@ public sealed class Ffmpeg
     public async Task<SoundPart> FindSoundAsync(string file, double thresholdDb, CancellationToken cancel)
     {
         string filter = string.Create(CultureInfo.InvariantCulture, $"{ToStereo},silencedetect=noise={thresholdDb:0.##}dB:duration={ShortestSilence}");
-        (int code, string log) = await RunAsync([.. Input(file), "-af", filter, "-f", "null", "-"], cancel);
+        (int code, _, string log) = await RunAsync([.. Input(file), "-af", filter, "-f", "null", "-"], cancel);
         Match time = Regex.Match(log, @"time=(\d+):(\d+):([\d.]+)", RegexOptions.RightToLeft);
         if (code != 0 || !time.Success) throw Unreadable(file, log);
         double length = Number(time, 1) * 3600 + Number(time, 2) * 60 + Number(time, 3), start = 0, end = length;
@@ -72,9 +125,9 @@ public sealed class Ffmpeg
             if (to >= length - ShortestSilence) end = from;
         }
         return end > start ? new SoundPart(start, end, length) : new SoundPart(0, length, length);
-
-        static double Number(Match m, int group) => double.Parse(m.Groups[group].Value, CultureInfo.InvariantCulture);
     }
+
+    private static double Number(Match m, int group) => double.Parse(m.Groups[group].Value, CultureInfo.InvariantCulture);
 
     /// <summary>Writes a part of a file as 48 kHz stereo Ogg Vorbis with a fixed change of level, holding peaks under a ceiling when one is given.</summary>
     public async Task EncodeAsync(string source, string target, SoundPart part, double gainDb, double? ceilingDb, CancellationToken cancel)
@@ -86,7 +139,7 @@ public sealed class Ffmpeg
         if (ceilingDb is double ceiling)
             filter += string.Create(CultureInfo.InvariantCulture, $",aresample=192000,alimiter=limit={Math.Pow(10, ceiling / 20):0.#####}:level=0:latency=1,aresample=48000");
 
-        (int code, string log) = await RunAsync(
+        (int code, _, string log) = await RunAsync(
             [.. Input(source), "-af", filter, "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact", "-c:a", "libvorbis", "-q:a", "6", "-f", "ogg", "-y", target], cancel);
         if (code != 0) throw Unreadable(source, log);
     }
@@ -94,7 +147,7 @@ public sealed class Ffmpeg
     /// <summary>Resizes a PNG to a square.</summary>
     public async Task ResizeAsync(string source, string target, int size, CancellationToken cancel)
     {
-        (int code, string log) = await RunAsync(
+        (int code, _, string log) = await RunAsync(
             ["-f", "png_pipe", "-i", source, "-vf", $"scale={size}:{size}:flags=lanczos", "-frames:v", "1", "-map_metadata", "-1", "-fflags", "+bitexact", "-c:v", "png", "-f", "image2", "-update", "1", "-y", target], cancel);
         if (code != 0) throw Unreadable(source, log);
     }
@@ -104,7 +157,7 @@ public sealed class Ffmpeg
     /// cannot make ffmpeg read something else.
     /// </summary>
     private static string[] Input(string file) =>
-        ["-protocol_whitelist", "file", "-f", Path.GetExtension(file).TrimStart('.').ToLowerInvariant(), "-i", file, "-map", "0:a:0"];
+        ["-protocol_whitelist", "file", "-f", SoundFiles.Container(file), "-i", file, "-map", "0:a:0"];
 
     private static BuildException Unreadable(string file, string log)
     {
@@ -112,9 +165,9 @@ public sealed class Ffmpeg
         return new BuildException($"ffmpeg could not process \"{Path.GetFileName(file)}\" as {Path.GetExtension(file)}: {reason}");
     }
 
-    private async Task<(int Code, string Output)> RunAsync(string[] arguments, CancellationToken cancel)
+    private async Task<(int Code, string Output, string Log)> RunAsync(string[] arguments, CancellationToken cancel)
     {
-        var start = new ProcessStartInfo(_program) { RedirectStandardError = true, RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true };
+        var start = new ProcessStartInfo(_program) { RedirectStandardError = true, RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true, StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8 };
         foreach (string a in (string[])["-hide_banner", "-nostdin", "-nostats", .. arguments]) start.ArgumentList.Add(a);
 
         Process process;
@@ -133,7 +186,7 @@ public sealed class Ffmpeg
                 Task<string> output = process.StandardOutput.ReadToEndAsync(cancel), log = process.StandardError.ReadToEndAsync(cancel);
                 await Task.WhenAll(output, log);
                 await process.WaitForExitAsync(cancel);
-                return (process.ExitCode, output.Result + log.Result);
+                return (process.ExitCode, output.Result, log.Result);
             }
             catch (OperationCanceledException)
             {

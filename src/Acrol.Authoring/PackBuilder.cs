@@ -9,12 +9,15 @@ using Acrol.Core.Packs;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
-namespace Acrol.Cli.Building;
+namespace Acrol.Authoring;
 
 public sealed record BuildResult(string File, LoadResult Check);
 
+/// <summary>One more sound file is ready.</summary>
+public sealed record BuildStep(int Done, int Total, string Text);
+
 /// <summary>Turns a source pack into a built pack: one .radiopack with even loudness, one audio format and computed fields.</summary>
-public sealed class PackBuilder(Ffmpeg ffmpeg, string toolVersion, Action<string> report)
+public sealed class PackBuilder(Ffmpeg ffmpeg, string toolVersion, Action<BuildStep> report)
 {
     public const double TargetLufs = -16;
     public const double MaxTruePeakDb = -1;
@@ -115,7 +118,7 @@ public sealed class PackBuilder(Ffmpeg ffmpeg, string toolVersion, Action<string
                     MoveMarker(job.Json, "outroStartMs", part, ms);
                     job.Json["loudnessLufs"] = after.Lufs;
                     job.Json["truePeakDb"] = after.TruePeakDb;
-                    report(string.Create(CultureInfo.InvariantCulture, $"[{++done}/{jobs.Count}] {job.Item.File}: {before.Lufs:0.0} -> {after.Lufs:0.0} LUFS, {ms / 1000.0:0.0} s{Trimmed(part)}{(after.Lufs < TargetLufs + job.Item.GainDb - 0.5 ? " (kept quieter: strong peaks)" : "")}"));
+                    report(new BuildStep(++done, jobs.Count, string.Create(CultureInfo.InvariantCulture, $"{job.Item.File}: {before.Lufs:0.0} -> {after.Lufs:0.0} LUFS, {ms / 1000.0:0.0} s{Trimmed(part)}{(after.Lufs < TargetLufs + job.Item.GainDb - 0.5 ? " (kept quieter: strong peaks)" : "")}")));
                 }
             }
             catch (BuildException e)

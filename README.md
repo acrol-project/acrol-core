@@ -6,6 +6,7 @@ This repository is the game-agnostic half of the project:
 
 - **`spec/`**: the Station Pack Format, the contract between pack authors and game backends.
 - **`Acrol.Core`**: models, pack loading and validation, and the interface every game backend implements.
+- **`Acrol.Authoring`**: turning a folder of songs into a finished pack, shared by `acrol` and the [ACROL app](https://github.com/acrol-project/acrol-app).
 - **`acrol`**: the command-line authoring tool (`example`, `validate`, `build`).
 
 Game support lives in separate backend repositories. The first one is [acrol-gta5-enhanced](https://github.com/acrol-project/acrol-gta5-enhanced).

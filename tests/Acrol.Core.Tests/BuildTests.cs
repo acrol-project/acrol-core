@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.IO.Compression;
 using Acrol.Cli;
-using Acrol.Cli.Building;
+using Acrol.Authoring;
 using Acrol.Core.Model;
 using Acrol.Core.Packs;
 using Newtonsoft.Json.Linq;

@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Acrol.Core\Acrol.Core.csproj" />
+    <ProjectReference Include="..\Acrol.Authoring\Acrol.Authoring.csproj" />
   </ItemGroup>
 
   <ItemGroup>

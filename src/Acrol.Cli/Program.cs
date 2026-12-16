@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Reflection;
 using Acrol.Cli;
-using Acrol.Cli.Building;
+using Acrol.Authoring;
 using Acrol.Core;
 using Acrol.Core.Packs;
 
@@ -92,7 +92,7 @@ async Task<int> BuildAsync(string folder, Dictionary<string, string> options)
 
         Ffmpeg ffmpeg = await Ffmpeg.FindAsync(options.GetValueOrDefault("--ffmpeg", "ffmpeg"), stop.Token);
         string output = options.GetValueOrDefault("--output", pack.Id + AcrolInfo.PackExtension);
-        BuildResult result = await new PackBuilder(ffmpeg, version, Console.WriteLine).BuildAsync(folder, pack, output, stop.Token);
+        BuildResult result = await new PackBuilder(ffmpeg, version, s => Console.WriteLine($"[{s.Done}/{s.Total}] {s.Text}")).BuildAsync(folder, pack, output, stop.Token);
 
         // Only what the build brought to light: the rest was printed above.
         var known = source.Diagnostics.Select(d => (d.Code, d.Path)).ToHashSet();
