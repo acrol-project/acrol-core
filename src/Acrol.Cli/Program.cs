@@ -1,4 +1,5 @@
-﻿using System.Reflection;
+using System.Diagnostics;
+using System.Reflection;
 using Acrol.Cli;
 using Acrol.Cli.Building;
 using Acrol.Core;
@@ -12,6 +13,7 @@ return args switch
     ["build", var folder, .. var options] when ReadOptions(options) is { } o => await BuildAsync(folder, o),
     ["example", var folder] => Example(folder),
     [] or ["--help"] or ["-h"] => Help(Console.Out, 0),
+    [var game, .. var rest] when FindBackend(game) is { } backend => RunBackend(backend, rest),
     _ => Help(Console.Error, 2)
 };
 
@@ -25,8 +27,28 @@ int Help(TextWriter output, int exitCode)
     output.WriteLine("      --output <file>        Default: <station id>.radiopack in the current folder.");
     output.WriteLine("      --ffmpeg <program>     Default: ffmpeg on your PATH.");
     output.WriteLine();
+    output.WriteLine("  acrol <game> <command>     Run a game backend, for example: acrol gta5 sync.");
+    output.WriteLine("                             It must be next to acrol or on your PATH, named acrol-<game>.");
+    output.WriteLine();
     output.WriteLine("Exit code: 0 fine, 1 errors found, 2 wrong usage.");
     return exitCode;
+}
+
+// Backends are separate programs with their own releases, found by name.
+static string? FindBackend(string game)
+{
+    if (game.Length == 0 || !game.All(char.IsAsciiLetterOrDigit)) return null;
+    string name = "acrol-" + game.ToLowerInvariant() + (OperatingSystem.IsWindows() ? ".exe" : "");
+    return (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator)
+        .Where(Path.IsPathFullyQualified).Prepend(AppContext.BaseDirectory)
+        .Select(folder => Path.Combine(folder, name)).FirstOrDefault(File.Exists);
+}
+
+static int RunBackend(string program, string[] arguments)
+{
+    using Process process = Process.Start(new ProcessStartInfo(program, arguments) { UseShellExecute = false })!;
+    process.WaitForExit();
+    return process.ExitCode;
 }
 
 static Dictionary<string, string>? ReadOptions(string[] options)

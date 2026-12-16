@@ -89,7 +89,7 @@ In a built pack `gainDb` is already part of the audio. A backend must not apply 
 | `tracks` | | Ids of the tracks this intro or outro is about. Without it, it fits any track. Not used for chatter. |
 | `overlay` | | Whether the clip may be played over music. Default true. |
 
-`overlay` is a permission, not a promise. Where a game cannot play a host over music, the backend plays the clip between songs. Record clips so that they also work on their own.
+`overlay` is a permission, not a promise. Where a game cannot play a host over music, the backend plays the clip between songs. Record clips so that they also work on their own. A backend that cannot keep a clip with the tracks in its `tracks` list leaves it out and says so, rather than announce the wrong song.
 
 ## Idents
 
