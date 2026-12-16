@@ -11,7 +11,7 @@ Commands are for PowerShell on Windows.
 3. `acrol build my-station` makes a `.radiopack` file.
 4. Put that file in `Documents\ACROL\stations` and run `acrol gta5 sync`.
 
-To see a complete station first, run `acrol example example-station`. It makes one with generated sound that you can look through, build and play.
+To see a complete station first, run `acrol example example-station`. It makes one to look through and learn from. It only plays test tones, so you won't want it in your game.
 
 ## 1. Make the folder
 
