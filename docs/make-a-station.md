@@ -1,0 +1,139 @@
+# Make your own station
+
+This guide takes you from a folder of songs to a finished station file. You need `acrol` and [ffmpeg](https://ffmpeg.org/) 5.1 or newer. To play stations in GTA V Enhanced, follow its [install guide](https://github.com/Harkansky/acrol-gta5-enhanced/blob/main/docs/install.md) first; it covers getting both.
+
+Commands are for PowerShell on Windows.
+
+## The short version
+
+1. Make a folder with your songs, a logo and a file named `station.json`.
+2. `acrol validate my-station` checks it.
+3. `acrol build my-station` makes a `.radiopack` file.
+4. Put that file in `Documents\ACROL\stations` and run `acrol gta5 sync`.
+
+To see a complete station first, run `acrol example example-station`. It makes one with generated sound that you can look through, build and play.
+
+## 1. Make the folder
+
+```
+my-station\
+  station.json
+  logo.png
+  logo-mono.png
+  audio\
+    first.mp3
+    second.flac
+```
+
+Songs can be WAV, FLAC, MP3 or Ogg Vorbis. Simple file names without accents save you trouble. You don't have to even out the volume or cut silence at the start and end: `acrol build` does both, and never changes your own files.
+
+Two or three songs are enough to try things out. For a station you will keep, more is better, since songs repeat.
+
+## 2. Write station.json
+
+Copy this into `station.json` with any text editor, and change it to match your files:
+
+```json
+{
+  "specVersion": "1.0",
+  "id": "my-first-station",
+  "name": "My First Station",
+  "logo": "logo.png",
+  "logoMono": "logo-mono.png",
+  "tracks": [
+    { "id": "first-song", "file": "audio/first.mp3", "title": "First Song", "artist": "Some Band" },
+    { "id": "second-song", "file": "audio/second.flac", "title": "Second Song", "artist": "Another Band" }
+  ]
+}
+```
+
+- **`id`** is the station's permanent identity: lower-case letters, digits and hyphens. Don't change it later, or the game side sees a different station. Every song needs an `id` of its own too.
+- **`name`** is what the game shows, up to 40 characters.
+- **`file`** uses forward slashes and the same capital letters as the file itself.
+- Put a comma between entries, but not after the last one. This is the most common mistake.
+
+## 3. Make the logos
+
+| File | Size | Used for |
+|---|---|---|
+| `logo.png` | 512x512 | The station's full-colour logo. Required. |
+| `logo-mono.png` | 128x128 | The icon on the radio wheel. Optional, but you will want it. |
+
+The wheel icon has one colour: light parts of `logo-mono.png` become white, and everything else becomes black. It is also round, so keep the corners empty. Bold, simple shapes work best; the icon is small.
+
+Draw them in any image editor, or let ffmpeg make both from a picture:
+
+```powershell
+ffmpeg -i cover.jpg -vf "scale=512:512:force_original_aspect_ratio=increase,crop=512:512" -frames:v 1 -update 1 my-station\logo.png
+```
+
+```powershell
+ffmpeg -i my-station\logo.png -vf "format=gray,lut=y='if(gt(val,128),255,0)',scale=128:128" -frames:v 1 -update 1 my-station\logo-mono.png
+```
+
+In the second command, `128` after `val,` decides what counts as light, from 0 to 255. Raise it for less white, lower it for more.
+
+## 4. Check and build
+
+```powershell
+acrol validate my-station
+```
+
+Errors name the place in `station.json`. Fix them and run it again. Then:
+
+```powershell
+acrol build my-station
+```
+
+This writes `my-first-station.radiopack` to the current folder. It is named after the station's `id`.
+
+## 5. Play it
+
+Move the `.radiopack` file to `Documents\ACROL\stations`, close the game, and run:
+
+```powershell
+acrol gta5 sync
+```
+
+Then start the game in **Story Mode**. Never start GTA Online with mods installed.
+
+After changing something, build again, replace the file, and run `sync` again.
+
+## Add a host, jingles and adverts
+
+All of these are optional lists in `station.json`, next to `tracks`:
+
+```json
+  "hosts": [ { "id": "sam", "name": "Sam" } ],
+  "segments": [
+    { "id": "hello", "kind": "chatter", "file": "audio/hello.mp3", "host": "sam" }
+  ],
+  "idents": [
+    { "id": "jingle-one", "kind": "jingle", "file": "audio/jingle.mp3" }
+  ],
+  "ads": [
+    { "id": "burger-ad", "file": "audio/burger.mp3" }
+  ],
+```
+
+- **Segments** are clips of a host talking. Write them to fit between any two songs: in GTA V they play between songs, not over them. Clips tied to one song with `tracks` are left out there for now.
+- **Idents** say or sing the station's name. Make them at least three seconds long, silence included.
+- **Ads** are your own adverts.
+
+To let the game play its own adverts and news on your station, add:
+
+```json
+  "gameContent": { "ads": true, "news": true },
+```
+
+## Good to know
+
+- **One song too loud or quiet?** Give it a `gainDb`, for example `"gainDb": -2`, and build again.
+- **The order is the game's choice.** GTA V currently ignores `weight` and `rotation`. `sync` tells you about everything it could not follow.
+- **Everything else** you can write in `station.json` is in the [Station Pack Format](../spec/station-pack-v1.md).
+
+## Sharing
+
+A `.radiopack` contains your audio files. Share it only if you have the right to share everything in it: your own recordings, or music whose licence allows it. A bought song or a streaming subscription doesn't give you that right.
+
+Never share the files that `sync` writes to the game's folder.

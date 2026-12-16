@@ -6,13 +6,18 @@ This repository is the game-agnostic half of the project:
 
 - **`spec/`**: the Station Pack Format, the contract between pack authors and game backends.
 - **`Acrol.Core`**: models, pack loading and validation, and the interface every game backend implements.
-- **`acrol`**: the command-line authoring tool (`init`, `validate`, `build`).
+- **`acrol`**: the command-line authoring tool (`example`, `validate`, `build`).
 
 Game support lives in separate backend repositories. The first one is [acrol-gta5-enhanced](https://github.com/Harkansky/acrol-gta5-enhanced).
 
 ## Status
 
-Early development. The [Station Pack Format](spec/station-pack-v1.md) is drafted, and `acrol` can create an example pack, check packs and build them. Playing them in a game is not available yet.
+Early development. The [Station Pack Format](spec/station-pack-v1.md) is drafted, and `acrol` can create an example pack, check packs and build them. The GTA V Enhanced backend plays them in the game.
+
+## Guides
+
+- [Make your own station](docs/make-a-station.md)
+- [Install ACROL for GTA V Enhanced](https://github.com/Harkansky/acrol-gta5-enhanced/blob/main/docs/install.md)
 
 ## How it works
 
@@ -37,7 +42,8 @@ dotnet test
 ```
 dotnet run --project src/Acrol.Cli -- example my-station
 dotnet run --project src/Acrol.Cli -- validate my-station
-dotnet run --project src/Acrol.Cli -- build my-station```
+dotnet run --project src/Acrol.Cli -- build my-station
+```
 
 ## Content policy
 
