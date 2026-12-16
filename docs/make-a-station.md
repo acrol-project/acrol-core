@@ -1,6 +1,6 @@
 # Make your own station
 
-This guide takes you from a folder of songs to a finished station file. You need `acrol` and [ffmpeg](https://ffmpeg.org/) 5.1 or newer. To play stations in GTA V Enhanced, follow its [install guide](https://github.com/acrol-project/acrol-gta5-enhanced/blob/main/docs/install.md) first; it covers getting both.
+This guide takes you from a folder of songs to a finished station file. You need `acrol` and [ffmpeg](https://ffmpeg.org/) 5.1 or newer. To play stations in GTA V Enhanced, follow its [install guide](https://github.com/acrol-project/acrol-gta5-enhanced/blob/main/docs/install.md) first. ffmpeg is extra: `winget install Gyan.FFmpeg` installs it. Open a new PowerShell window afterwards.
 
 Commands are for PowerShell on Windows.
 

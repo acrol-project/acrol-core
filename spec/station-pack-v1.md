@@ -2,7 +2,7 @@
 
 A station pack describes one radio station: its songs, host clips, idents, adverts and logos. It knows nothing about any particular game. A game backend turns it into that game's own radio data.
 
-Status: draft. It may still change until the first public release.
+Status: draft. It may still change while ACROL is at version 0.x.
 
 ## The pack
 

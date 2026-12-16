@@ -6,4 +6,4 @@ The format has its own version, `major.minor`, separate from the tools.
 - A **major** version may change or remove anything. A tool refuses a major version it does not know.
 - Each game backend states which major versions it reads.
 
-Until the first public release, 1.0 is a draft and may change without a new number.
+While ACROL itself is at version 0.x, 1.0 is a draft and may change without a new number.
