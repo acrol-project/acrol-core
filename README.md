@@ -17,7 +17,7 @@ Early development. The [Station Pack Format](spec/station-pack-v1.md) is drafted
 ## How it works
 
 1. An author writes a **station pack**: a folder with a `station.json` manifest and audio files.
-2. `acrol build` normalizes loudness, transcodes the audio and writes a **built pack** that can be shared.
+2. `acrol build` normalizes loudness, cuts silence at both ends of each file, transcodes the audio and writes a **built pack** that can be shared.
 3. A game backend compiles built packs into that game's own radio data, so the stations behave like the game's own.
 
 ## Requirements

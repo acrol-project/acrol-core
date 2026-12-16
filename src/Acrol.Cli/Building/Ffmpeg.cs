@@ -12,10 +12,14 @@ public sealed class BuildException(string message) : Exception(message);
 /// <param name="TruePeakDb">Highest level between and on samples.</param>
 public readonly record struct Loudness(double Lufs, double TruePeakDb);
 
+/// <summary>Where the sound of a file starts and ends, in seconds, and how long the file is.</summary>
+public readonly record struct SoundPart(double Start, double End, double Length);
+
 /// <summary>The few things we ask of the user's own ffmpeg.</summary>
 public sealed class Ffmpeg
 {
     private const string ToStereo = "aformat=sample_fmts=fltp,aresample=48000,aformat=channel_layouts=stereo";
+    private const double ShortestSilence = 0.05;
     private readonly string _program;
 
     private Ffmpeg(string program) => _program = program;
@@ -51,10 +55,33 @@ public sealed class Ffmpeg
         }
     }
 
-    /// <summary>Writes 48 kHz stereo Ogg Vorbis with a fixed change of level, holding peaks under a ceiling when one is given.</summary>
-    public async Task EncodeAsync(string source, string target, double gainDb, double? ceilingDb, CancellationToken cancel)
+    /// <summary>Finds where the sound first rises above a level, and where it falls below it for good.</summary>
+    public async Task<SoundPart> FindSoundAsync(string file, double thresholdDb, CancellationToken cancel)
+    {
+        string filter = string.Create(CultureInfo.InvariantCulture, $"{ToStereo},silencedetect=noise={thresholdDb:0.##}dB:duration={ShortestSilence}");
+        (int code, string log) = await RunAsync([.. Input(file), "-af", filter, "-f", "null", "-"], cancel);
+        Match time = Regex.Match(log, @"time=(\d+):(\d+):([\d.]+)", RegexOptions.RightToLeft);
+        if (code != 0 || !time.Success) throw Unreadable(file, log);
+        double length = Number(time, 1) * 3600 + Number(time, 2) * 60 + Number(time, 3), start = 0, end = length;
+
+        // Each silence is reported as a start and, unless the file ends first, an end.
+        foreach (Match m in Regex.Matches(log, @"silence_start: (-?[\d.]+)(?:[^\[]*\[[^\]]*\] silence_end: ([\d.]+))?"))
+        {
+            double from = Number(m, 1), to = m.Groups[2].Success ? Number(m, 2) : length;
+            if (from <= 0) start = to;
+            if (to >= length - ShortestSilence) end = from;
+        }
+        return end > start ? new SoundPart(start, end, length) : new SoundPart(0, length, length);
+
+        static double Number(Match m, int group) => double.Parse(m.Groups[group].Value, CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>Writes a part of a file as 48 kHz stereo Ogg Vorbis with a fixed change of level, holding peaks under a ceiling when one is given.</summary>
+    public async Task EncodeAsync(string source, string target, SoundPart part, double gainDb, double? ceilingDb, CancellationToken cancel)
     {
         string filter = string.Create(CultureInfo.InvariantCulture, $"{ToStereo},volume={gainDb:0.###}dB");
+        if (part.Start > 0 || part.End < part.Length)
+            filter += string.Create(CultureInfo.InvariantCulture, $",atrim={part.Start:0.###}{(part.End < part.Length ? ":" + part.End.ToString("0.###", CultureInfo.InvariantCulture) : "")},asetpts=PTS-STARTPTS");
         // The limiter works at four times the rate so that it also sees peaks between samples.
         if (ceilingDb is double ceiling)
             filter += string.Create(CultureInfo.InvariantCulture, $",aresample=192000,alimiter=limit={Math.Pow(10, ceiling / 20):0.#####}:level=0:latency=1,aresample=48000");

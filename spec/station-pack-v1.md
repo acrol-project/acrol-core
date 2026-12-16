@@ -64,6 +64,8 @@ Tracks, segments, idents and ads all have these.
 
 `acrol build` brings every file to -16 LUFS plus its `gainDb`, with a true peak of at most -1 dBTP. Files with room for it are only turned up or down. A limiter holds back peaks that would not fit, and sound with very strong peaks may stay a little quieter.
 
+It also cuts silence at the start and end of every file: whatever stays more than 40 dB below the file's own loudness. A little is kept (0.05 s before, 0.25 s after), pauses inside a file are not touched, and no file is cut to less than three seconds, so a padded ident keeps its padding up to there. `introEndMs` and `outroStartMs` are moved to match, so always give them as positions in your own file.
+
 In a built pack `gainDb` is already part of the audio. A backend must not apply it again. It may bring the whole pack to the level of its game, keeping the differences that `gainDb` asks for. The measured values describe the file in the pack.
 
 ## Hosts

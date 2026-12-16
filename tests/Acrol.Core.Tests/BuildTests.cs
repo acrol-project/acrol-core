@@ -99,6 +99,29 @@ public sealed class BuildTests : IDisposable
     }
 
     [FfmpegFact]
+    public async Task Silence_at_both_ends_is_cut_and_markers_follow()
+    {
+        static double Tone(double t) => 0.3 * Math.Sin(2 * Math.PI * 440 * t);
+        // 2 s of silence, 10 s of sound with a pause in it, 3 s of faint noise.
+        WriteWav("track-1.wav", 48000, 2, 15, (t, _) => t < 2 ? 0 : t < 12 ? (t is > 6 and < 8 ? 0 : Tone(t)) : 0.0005 * Math.Sin(2 * Math.PI * 3000 * t));
+        WriteWav("track-2.wav", 44100, 1, 10, (t, _) => Tone(t));
+        WriteWav("ident-1.wav", 48000, 2, 5, (t, _) => t < 1 ? Tone(t) : 0);     // padded by its author
+        BuildResult result = await Build(json =>
+        {
+            json["tracks"]![0]!["introEndMs"] = 5000;
+            json["tracks"]![0]!["outroStartMs"] = 14000;
+            json["idents"]![0]!["file"] = "audio/ident-1.wav";
+        });
+        Assert.False(result.Check.HasErrors, string.Join("\n", result.Check.Diagnostics));
+        StationPack pack = PackLoader.Load(Output).Pack!;
+        Assert.Equal(10300, pack.Tracks[0].DurationMs!.Value, 20.0);
+        Assert.Equal(3050, pack.Tracks[0].IntroEndMs!.Value, 10.0);
+        Assert.Equal(pack.Tracks[0].DurationMs, pack.Tracks[0].OutroStartMs);
+        Assert.Equal(10000, pack.Tracks[1].DurationMs!.Value, 2.0);
+        Assert.Equal(3000, pack.Idents[0].DurationMs!.Value, 2.0);
+    }
+
+    [FfmpegFact]
     public async Task Content_hash_changes_only_with_the_content()
     {
         string Hash(BuildResult r) => r.Check.Pack!.Build!.ContentHash;
