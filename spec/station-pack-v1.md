@@ -64,7 +64,7 @@ Tracks, segments, idents and ads all have these.
 
 `acrol build` brings every file to -16 LUFS plus its `gainDb`, with a true peak of at most -1 dBTP. Files with room for it are only turned up or down. A limiter holds back peaks that would not fit, and sound with very strong peaks may stay a little quieter.
 
-In a built pack `gainDb` is already part of the audio. A backend must not apply it again. The measured values describe the file in the pack.
+In a built pack `gainDb` is already part of the audio. A backend must not apply it again. It may bring the whole pack to the level of its game, keeping the differences that `gainDb` asks for. The measured values describe the file in the pack.
 
 ## Hosts
 
