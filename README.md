@@ -9,16 +9,16 @@ This repository is the game-agnostic half of the project:
 - **`Acrol.Authoring`**: turning a folder of songs into a finished pack, shared by `acrol` and the [ACROL app](https://github.com/acrol-project/acrol-app).
 - **`acrol`**: the command-line authoring tool (`example`, `validate`, `build`).
 
-Game support lives in separate backend repositories. The first one is [acrol-gta5-enhanced](https://github.com/acrol-project/acrol-gta5-enhanced).
+Game support lives in separate backend repositories. The first one is [acrol-gta5-enhanced](https://github.com/acrol-project/acrol-gta5-enhanced), for both editions of GTA V.
 
 ## Status
 
-Early development. The [Station Pack Format](spec/station-pack-v1.md) is drafted, and `acrol` can create an example pack, check packs and build them. The GTA V Enhanced backend plays them in the game.
+Early development. The [Station Pack Format](spec/station-pack-v1.md) is drafted, and `acrol` can create an example pack, check packs and build them. The GTA V backend plays them in the game, Enhanced and Legacy.
 
 ## Guides
 
 - [Make your own station](docs/make-a-station.md)
-- [Install ACROL for GTA V Enhanced](https://github.com/acrol-project/acrol-gta5-enhanced/blob/main/docs/install.md)
+- [Install ACROL for GTA V](https://github.com/acrol-project/acrol-gta5-enhanced/blob/main/docs/install.md)
 
 ## How it works
 
