@@ -1,12 +1,18 @@
 # How a program talks to a game backend
 
-A backend is the program that puts stations into one game, such as `acrol-gta5`. With `--json` it prints JSON for programs instead of text for people. The ACROL app uses this; any other program may too. This is protocol **1**.
+A backend is the program that puts stations into a game, or into several closely related ones, such as `acrol-gta5`. With `--json` it prints JSON for programs instead of text for people. The ACROL app uses this; any other program may too. This is protocol **1**.
 
 - A backend is named `acrol-<game>` and sits next to the program that uses it.
 - Output is one JSON object per line, in ASCII. Ignore fields and message types you do not know.
 - Every command takes `--stations <folder>`: where the `.radiopack` files are, when not in the usual place. It also takes the options that the checks below name.
 - Never read the text output: its wording changes freely.
 - Exit code: 0 done, 1 not done, 2 wrong usage.
+
+## `games --json`
+
+Changes nothing. Prints one object with `protocol` (1) and `games`: every game this backend can handle, the most usual one first. Each has an `id`, a `name` to show, and a `folder`, which is null when the game was not found on this computer.
+
+All other commands take `--edition <id>` to say which of these games is meant.
 
 ## `status --json`
 
@@ -35,7 +41,7 @@ A check has:
 | `code`, `title`, `message` | For the program, and to show |
 | `ok` | True, false, or null when only the player can tell |
 | `blocksSync` | Whether `sync` cannot work without it. The others matter only for playing |
-| `choose` | Null, or something the player can point to: `label`, the `option` to pass it with from then on, and the `file` name to look for (null for a folder) |
+| `choose` | Null, or something the player can point to: `label`, the `option` to pass it with from then on, the `file` name to look for (null for a folder), and `shared`: whether the choice holds for all games of this backend |
 | `links` | Pages that help: `text` and `url` |
 
 ## `sync --json` and `uninstall --json`
