@@ -21,7 +21,7 @@
     <ProjectReference Include="..\..\src\Acrol.Core\Acrol.Core.csproj" />
     <ProjectReference Include="..\..\src\Acrol.Cli\Acrol.Cli.csproj" />
     <ProjectReference Include="..\..\src\Acrol.Authoring\Acrol.Authoring.csproj" />
-    <ProjectReference Include="..\..\src\Acrol.Cli\Acrol.Cli.csproj" />
+    <ProjectReference Include="..\..\src\Acrol.Backends\Acrol.Backends.csproj" />
   </ItemGroup>
 
 </Project>

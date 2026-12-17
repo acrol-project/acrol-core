@@ -5,8 +5,9 @@
 This repository is the game-agnostic half of the project:
 
 - **`spec/`**: the Station Pack Format, the contract between pack authors and game backends.
-- **`Acrol.Core`**: models, pack loading and validation, and the interface every game backend implements.
+- **`Acrol.Core`**: models, pack loading and validation.
 - **`Acrol.Authoring`**: turning a folder of songs into a finished pack, shared by `acrol` and the [ACROL app](https://github.com/acrol-project/acrol-app).
+- **`Acrol.Backends`**: what every game backend needs, whatever the game: finding it, asking before changes, the permission from Windows, the record of what is installed, status and the command line.
 - **`acrol`**: the command-line authoring tool (`example`, `validate`, `build`).
 
 Game support lives in separate backend repositories. The first one is [acrol-gta5-enhanced](https://github.com/acrol-project/acrol-gta5-enhanced), for both editions of GTA V.
@@ -25,6 +26,10 @@ Early development. The [Station Pack Format](spec/station-pack-v1.md) is drafted
 1. An author writes a **station pack**: a folder with a `station.json` manifest and audio files.
 2. `acrol build` normalizes loudness, cuts silence at both ends of each file, transcodes the audio and writes a **built pack** that can be shared.
 3. A game backend compiles built packs into that game's own radio data, so the stations behave like the game's own.
+
+## Supporting another game
+
+A backend is a small program named `acrol-<game>` that derives from `GameBackend` and `GameTarget` in `Acrol.Backends`. It says where the game is, what a station becomes in it, and which files have to change. The library does the rest, and refuses any change outside the game's `mods` folder. [MadeUpGame.cs](tests/Acrol.Core.Tests/MadeUpGame.cs) is a complete example. The app finds the program by its name and talks to it as described in the [backend protocol](docs/backend-protocol.md), so it needs no changes.
 
 ## Requirements
 

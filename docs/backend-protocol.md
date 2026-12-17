@@ -2,6 +2,8 @@
 
 A backend is the program that puts stations into a game, or into several closely related ones, such as `acrol-gta5`. With `--json` it prints JSON for programs instead of text for people. The ACROL app uses this; any other program may too. This is protocol **1**.
 
+Backends written in .NET get all of this from the library `Acrol.Backends`. One in another language only has to print the same.
+
 - A backend is named `acrol-<game>` and sits next to the program that uses it.
 - Output is one JSON object per line, in ASCII. Ignore fields and message types you do not know.
 - Every command takes `--stations <folder>`: where the `.radiopack` files are, when not in the usual place. It also takes the options that the checks below name.
