@@ -52,9 +52,11 @@ Print a series of messages. `type` tells them apart:
 |---|---|
 | `log` | `text`: for a log, not for decisions |
 | `progress` | `done` and `total` steps, and `text`: what is happening now |
-| `question` | `question` (`install` or `remove`), `changes` (each with `path` and `text`) and `warnings` (texts). The backend now waits: write `yes` and a line end to go ahead. Anything else, or the end of input, means no. Show the changes to the player and let them decide |
+| `question` | `question` (`install` or `remove`), `changes` (each with `path` and `text`) and `warnings` (texts). The backend now waits: write `yes` and a line end to go ahead. Anything else, or the end of input, means no. Show the changes to the player and let them decide. `permission` is null, or a list of arguments, see below |
 | `result` | `done`: false when the answer was no |
 | `error` | `code` and `message`. Always the last message |
+
+`permission` is there when Windows keeps the player's account from writing in the game's `mods` folder. Tell the player that Windows will ask. When they agree to the changes, start the same backend as administrator (the `runas` verb) with exactly these arguments, wait until it ends, and then write `yes`. If Windows does not allow it, write `no`. This gives the account the right to write in that folder, so it is asked only once for each game. The program itself, and the backend that does the work, never need to run as administrator.
 
 Nothing in the game is changed before the answer. Afterwards, do not stop the backend until it ends.
 
