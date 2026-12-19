@@ -17,7 +17,8 @@ public sealed record BuildResult(string File, LoadResult Check);
 public sealed record BuildStep(int Done, int Total, string Text);
 
 /// <summary>Turns a source pack into a built pack: one .radiopack with even loudness, one audio format and computed fields.</summary>
-public sealed class PackBuilder(Ffmpeg ffmpeg, string toolVersion, Action<BuildStep> report)
+/// <param name="ffmpeg">Null is enough when nothing has to be converted: see <see cref="NeedsFfmpeg"/>.</param>
+public sealed class PackBuilder(Ffmpeg? ffmpeg, string toolVersion, Action<BuildStep> report)
 {
     public const double TargetLufs = -16;
     public const double MaxTruePeakDb = -1;
@@ -28,6 +29,18 @@ public sealed class PackBuilder(Ffmpeg ffmpeg, string toolVersion, Action<BuildS
     private const double SilenceBelowLoudness = 40; // low enough to keep the audible part of a fade-out
     private const double KeptBefore = 0.05, KeptAfter = 0.25;
     private const double ShortestAfterTrim = 3;     // games start the next item early, so short items are padded on purpose
+    private const string NewSound = "It is new or was changed, so it has to be converted, and that needs ffmpeg.";
+
+    private Ffmpeg Tool => ffmpeg ?? throw new BuildException("ffmpeg is needed to build this station.");
+
+    internal static IEnumerable<AudioItem> Items(StationPack pack) => pack.Tracks.Concat<AudioItem>(pack.Segments).Concat(pack.Idents).Concat(pack.Ads);
+
+    /// <summary>
+    /// Whether building a source pack needs ffmpeg. It does not when the folder was unpacked from a finished station,
+    /// every sound is still as it was built, and the small logo is there.
+    /// </summary>
+    public static bool NeedsFfmpeg(string sourceFolder, StationPack pack) =>
+        pack.LogoSmall == null || BuiltNote.Read(sourceFolder) is not { } note || Items(pack).Any(i => note.Unchanged(sourceFolder, i, TargetLufs) == null);
 
     /// <summary>Builds a pack that has already been loaded without errors.</summary>
     public async Task<BuildResult> BuildAsync(string sourceFolder, StationPack pack, string outputFile, CancellationToken cancel)
@@ -43,15 +56,22 @@ public sealed class PackBuilder(Ffmpeg ffmpeg, string toolVersion, Action<BuildS
             Directory.CreateDirectory(Path.Combine(work, "audio"));
             JObject manifest = ReadManifest(Path.Combine(sourceFolder, AcrolInfo.ManifestFileName));
 
-            await ConvertAudioAsync(sourceFolder, work, pack, manifest, cancel);
+            if (ffmpeg == null && pack.LogoSmall == null) throw new BuildException("The small logo has to be made from the logo, and that needs ffmpeg.");
+            BuiltNote? built = BuiltNote.Read(sourceFolder);
+            await ConvertAudioAsync(sourceFolder, work, pack, manifest, built, cancel);
             await CopyLogosAsync(sourceFolder, work, pack, manifest, cancel);
             manifest["specVersion"] = AcrolInfo.SpecVersion;
+
+            // A station that was unpacked and comes out different says so, and names the station it is a changed version of.
+            string files = FileHashes(work);
+            if (built?.From is { } from && manifest[PackUnpacker.EditField] == null && ContentHash(files, manifest) != from)
+                manifest[PackUnpacker.EditField] = new JObject { ["original"] = from };
             manifest["build"] = new JObject
             {
                 ["tool"] = "acrol",
                 ["toolVersion"] = toolVersion,
                 ["date"] = DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture),
-                ["contentHash"] = ContentHash(work, manifest),
+                ["contentHash"] = ContentHash(files, manifest),
                 ["loudnessTargetLufs"] = TargetLufs
             };
             await File.WriteAllTextAsync(Path.Combine(work, AcrolInfo.ManifestFileName), manifest.ToString(Formatting.Indented) + "\n", cancel);
@@ -87,7 +107,7 @@ public sealed class PackBuilder(Ffmpeg ffmpeg, string toolVersion, Action<BuildS
         return JObject.Load(reader);
     }
 
-    private async Task ConvertAudioAsync(string source, string work, StationPack pack, JObject manifest, CancellationToken cancel)
+    private async Task ConvertAudioAsync(string source, string work, StationPack pack, JObject manifest, BuiltNote? built, CancellationToken cancel)
     {
         var jobs = new List<(AudioItem Item, JObject Json, string Target)>();
         void Add(string list, string prefix, IReadOnlyList<AudioItem> items)
@@ -108,6 +128,21 @@ public sealed class PackBuilder(Ffmpeg ffmpeg, string toolVersion, Action<BuildS
             try
             {
                 string target = Path.Combine(work, job.Target);
+
+                // A sound that came out of a build and is still the same is finished: encoding it again would only cost quality.
+                if (built?.Unchanged(source, job.Item, TargetLufs) is { } measured)
+                {
+                    File.Copy(Path.Combine(source, job.Item.File), target);
+                    lock (jobs)
+                    {
+                        job.Json["file"] = job.Target;
+                        foreach ((string field, JToken value) in measured)
+                            if (job.Json[field] is not JValue { Type: JTokenType.Float or JTokenType.Integer } now || (double)now != (double)value) job.Json[field] = value;
+                        report(new BuildStep(++done, jobs.Count, string.Create(CultureInfo.InvariantCulture, $"{job.Item.File}: used as it is, {(int)measured["durationMs"] / 1000.0:0.0} s")));
+                    }
+                    return;
+                }
+                if (ffmpeg == null) throw new BuildException(NewSound);
                 (Loudness before, Loudness after, SoundPart part) = await ConvertAsync(Path.Combine(source, job.Item.File), target, job.Item.GainDb, token);
                 int ms = VorbisDurationMs(target);
                 lock (jobs)
@@ -154,6 +189,7 @@ public sealed class PackBuilder(Ffmpeg ffmpeg, string toolVersion, Action<BuildS
 
     private async Task<(Loudness Before, Loudness After, SoundPart Part)> ConvertAsync(string source, string target, double gainDb, CancellationToken cancel)
     {
+        Ffmpeg ffmpeg = Tool;
         Loudness before = await ffmpeg.MeasureAsync(source, cancel);
         if (before.Lufs < -70) throw new BuildException("The file is silent, or too short to measure (0.4 s at least).");
 
@@ -187,7 +223,7 @@ public sealed class PackBuilder(Ffmpeg ffmpeg, string toolVersion, Action<BuildS
         if (pack.LogoSmall != null) Copy("logoSmall", pack.LogoSmall, "logo-small.png");
         else
         {
-            await ffmpeg.ResizeAsync(Path.Combine(work, "logo.png"), Path.Combine(work, "logo-small.png"), 128, cancel);
+            await Tool.ResizeAsync(Path.Combine(work, "logo.png"), Path.Combine(work, "logo-small.png"), 128, cancel);
             manifest["logoSmall"] = "logo-small.png";
         }
 
@@ -201,19 +237,24 @@ public sealed class PackBuilder(Ffmpeg ffmpeg, string toolVersion, Action<BuildS
     private static IEnumerable<string> Files(string work) =>
         Directory.GetFiles(work, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(work, f).Replace('\\', '/')).Order(StringComparer.Ordinal);
 
-    /// <summary>One hash over every file and the manifest without its build field.</summary>
-    private static string ContentHash(string work, JObject manifest)
+    /// <summary>The hash and the name of every file, one per line.</summary>
+    private static string FileHashes(string work)
     {
-        var content = (JObject)manifest.DeepClone();
-        content.Remove("build");
         var list = new StringBuilder();
         foreach (string file in Files(work))
         {
             using FileStream s = File.OpenRead(Path.Combine(work, file));
             list.Append(Convert.ToHexStringLower(SHA256.HashData(s))).Append(' ').Append(file).Append('\n');
         }
-        list.Append(content.ToString(Formatting.None));
-        return "sha256:" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(list.ToString())));
+        return list.ToString();
+    }
+
+    /// <summary>One hash over every file and the manifest without its build field.</summary>
+    private static string ContentHash(string fileHashes, JObject manifest)
+    {
+        var content = (JObject)manifest.DeepClone();
+        content.Remove("build");
+        return "sha256:" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(fileHashes + content.ToString(Formatting.None))));
     }
 
     private static void WriteZip(string work, string target)

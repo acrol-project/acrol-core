@@ -21,7 +21,15 @@ Game backends accept built packs only.
 
 - **Ids** are 2 to 63 lower-case letters, digits or hyphens, starting with a letter or digit. They are unique within their list.
 - **Paths** are relative to the pack folder, use forward slashes, and cannot contain `..`. Spell them with the same capital letters as the file.
-- **Unknown fields** are ignored with a warning. Fields starting with `x-` are free for other tools and never cause one. `x-gta5` is reserved for settings that only make sense for GTA V.
+- **Unknown fields** are ignored with a warning. Fields starting with `x-` are free for other tools and never cause one. `x-gta5` is reserved for settings that only make sense for GTA V, and `x-acrol-edit` for stations that were changed after they were built (see below).
+
+### Changing a built pack
+
+A built pack can be unpacked into a folder, changed there, and built again. The ACROL app does this when a player edits a station. Such a folder is a source pack with one more file, `.acrol-built.json`, which lists the sounds that came out of the first build.
+
+`acrol build` copies each of these sounds as it is, with the values that were measured for it, as long as its file and its `gainDb` are unchanged. It encodes only what is new or changed, so nothing is compressed twice. A folder in which nothing has to be encoded is built without ffmpeg. Without the file, every sound is encoded again. The file is not part of the format, and no pack contains it.
+
+When the result differs from the pack that was unpacked, `acrol build` adds `"x-acrol-edit": { "original": "sha256:..." }` to it: the `contentHash` of the pack as it was before. A station that is changed several times keeps naming the first one. Tools may use this to tell a changed station from its author's version. Unpacked and built again without a change, a pack keeps its `contentHash`.
 
 ## Station
 

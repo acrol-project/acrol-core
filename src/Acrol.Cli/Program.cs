@@ -90,7 +90,8 @@ async Task<int> BuildAsync(string folder, Dictionary<string, string> options)
         foreach (Diagnostic d in source.Diagnostics) Console.WriteLine(d);
         if (source.Pack is not { } pack) throw new BuildException("The pack has errors. Nothing was built.");
 
-        Ffmpeg ffmpeg = await Ffmpeg.FindAsync(options.GetValueOrDefault("--ffmpeg", "ffmpeg"), stop.Token);
+        // A station that was unpacked and only had things taken out or renamed has nothing to convert.
+        Ffmpeg? ffmpeg = PackBuilder.NeedsFfmpeg(folder, pack) ? await Ffmpeg.FindAsync(options.GetValueOrDefault("--ffmpeg", "ffmpeg"), stop.Token) : null;
         string output = options.GetValueOrDefault("--output", pack.Id + AcrolInfo.PackExtension);
         BuildResult result = await new PackBuilder(ffmpeg, version, s => Console.WriteLine($"[{s.Done}/{s.Total}] {s.Text}")).BuildAsync(folder, pack, output, stop.Token);
 

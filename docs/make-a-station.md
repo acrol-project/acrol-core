@@ -128,6 +128,17 @@ To let the game play its own adverts and news on your station, add:
   "gameContent": { "ads": true, "news": true },
 ```
 
+## Change a station that is already built
+
+You do not need the folder a station was made from to change it. In the ACROL app, press **Edit** next to a station: the app unpacks it into a folder in `Documents\ACROL\projects`, and you can take out songs, turn off adverts, rename it, change its picture or add songs of your own. The [app's guide](https://github.com/acrol-project/acrol-app#change-a-station-you-added) explains the buttons.
+
+That folder is an ordinary station folder, so `acrol validate` and `acrol build` work on it too. Two things are different:
+
+- **The sounds are finished already.** They were evened out and cut when the station was first built. A file named `.acrol-built.json` in the folder lists them, and `acrol build` copies each one as it is. Only sounds that you add or replace are converted, so nothing loses quality by being compressed twice. If nothing has to be converted, `acrol build` does not need ffmpeg.
+- **Leave that file alone.** Without it, every sound is converted again. The same happens to one sound when you give it another `gainDb`.
+
+A station that comes out different is marked as a changed version of the one you started from. The ACROL app uses that to keep the original for you.
+
 ## Good to know
 
 - **One song too loud or quiet?** Give it a `gainDb`, for example `"gainDb": -2`, and build again.
@@ -136,6 +147,6 @@ To let the game play its own adverts and news on your station, add:
 
 ## Sharing
 
-A `.radiopack` contains your audio files. Share it only if you have the right to share everything in it: your own recordings, or music whose licence allows it. A bought song or a streaming subscription doesn't give you that right.
+A `.radiopack` contains your audio files. Share it only if you have the right to share everything in it: your own recordings, or music whose licence allows it. A bought song or a streaming subscription doesn't give you that right. The same goes for a station you changed: it is still its author's work, so ask before you pass it on.
 
 Never share the files that `sync` writes to the game's folder.
