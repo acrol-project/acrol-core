@@ -31,7 +31,9 @@ public sealed record BrokenPack(string File, string Message);
 
 /// <param name="Ok">Null when only the player can tell.</param>
 /// <param name="BlocksSync">Whether sync cannot work without it. The others matter only for playing.</param>
-public sealed record SetupCheck(string Code, string Title, bool? Ok, bool BlocksSync, string Message, SetupOption? Choose, IReadOnlyList<SetupLink> Links);
+/// <param name="Message">One short sentence: what it is for, or what was found.</param>
+/// <param name="Detail">How to do it, when there is more to say. Shown only when asked for, or while the check is not met.</param>
+public sealed record SetupCheck(string Code, string Title, bool? Ok, bool BlocksSync, string Message, SetupOption? Choose, IReadOnlyList<SetupLink> Links, string? Detail = null);
 
 /// <summary>Something the player can point to. The app passes it as this option from then on.</summary>
 /// <param name="File">The name of the file to choose, or null for a folder.</param>

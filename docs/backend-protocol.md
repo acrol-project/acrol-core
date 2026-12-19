@@ -40,7 +40,8 @@ A check has:
 
 | Field | Meaning |
 |---|---|
-| `code`, `title`, `message` | For the program, and to show |
+| `code`, `title`, `message` | For the program, and to show. The message is one short sentence: what the thing is for, or what was found |
+| `detail` | Null, or how to do it, in as many sentences as it takes. The app shows it folded, and unfolds it while the check is not met. Backends of before 0.5 send none |
 | `ok` | True, false, or null when only the player can tell |
 | `blocksSync` | Whether `sync` cannot work without it. The others matter only for playing |
 | `choose` | Null, or something the player can point to: `label`, the `option` to pass it with from then on, the `file` name to look for (null for a folder), and `shared`: whether the choice holds for all games of this backend |

@@ -85,8 +85,8 @@ public sealed class StatusCommand(GameBackend backend, TextWriter output) : Back
         IReadOnlyList<SetupProblem> problems = installed ? target.Problems(inGame.Values.Select(s => s.Place)) : [];
         var checks = new List<SetupCheck>
         {
-            new("game", "The game", gameFolder != null, true, gameFolder ?? (GameFolder == null ? $"{game.Name} was not found. Choose the folder that contains {game.Executable}." : notFound!),
-                new SetupOption("--game", "Choose folder", null), [])
+            new("game", "The game", gameFolder != null, true, gameFolder ?? (GameFolder == null ? $"{game.Name} was not found." : notFound!),
+                new SetupOption("--game", "Choose folder", null), [], gameFolder == null ? $"Choose the folder that contains {game.Executable}." : null)
         };
         if (gameFolder != null) checks.AddRange(target.Checks(problems));
 
