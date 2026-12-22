@@ -197,6 +197,10 @@ namespace Acrol.Core.Packs
             item.DurationMs = f.Integer("durationMs", 1, int.MaxValue, required: built);
             item.LoudnessLufs = f.Number("loudnessLufs", -100, 10, required: built);
             item.TruePeakDb = f.Number("truePeakDb", -200, 20, required: built);
+            item.TrimStartMs = f.Integer("trimStartMs", 0, int.MaxValue);
+            item.TrimEndMs = f.Integer("trimEndMs", 1, int.MaxValue);
+            item.FadeInMs = f.Integer("fadeInMs", 0, 60000) ?? 0;
+            item.FadeOutMs = f.Integer("fadeOutMs", 0, 60000) ?? 0;
         }
 
         private static Rotation ReadRotation(Fields f)

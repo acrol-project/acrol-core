@@ -26,9 +26,13 @@ public sealed class PackBuilder(Ffmpeg? ffmpeg, string toolVersion, Action<Build
     private const int MaxAttempts = 8;
     private const double LoudnessTolerance = 0.3;
     private const double MaxExtraGainDb = 6;        // beyond this, limiting would audibly flatten the sound
-    private const double SilenceBelowLoudness = 40; // low enough to keep the audible part of a fade-out
+    /// <summary>What stays this many decibels below a file's own loudness counts as silence. Low enough to keep the audible part of a fade-out.</summary>
+    public const double SilenceBelowLoudness = 40;
     private const double KeptBefore = 0.05, KeptAfter = 0.25;
     private const double ShortestAfterTrim = 3;     // games start the next item early, so short items are padded on purpose
+    private const double ShortestSound = 0.4;       // less cannot be measured
+    private const double BeforeTheEnd = 0.02;       // a fade-out ends on a cut of ours: where a file ends is known less exactly
+    private static readonly string[] Shaping = ["trimStartMs", "trimEndMs", "fadeInMs", "fadeOutMs"];
     private const string NewSound = "It is new or was changed, so it has to be converted, and that needs ffmpeg.";
 
     private Ffmpeg Tool => ffmpeg ?? throw new BuildException("ffmpeg is needed to build this station.");
@@ -143,7 +147,7 @@ public sealed class PackBuilder(Ffmpeg? ffmpeg, string toolVersion, Action<Build
                     return;
                 }
                 if (ffmpeg == null) throw new BuildException(NewSound);
-                (Loudness before, Loudness after, SoundPart part) = await ConvertAsync(Path.Combine(source, job.Item.File), target, job.Item.GainDb, token);
+                (Loudness before, Loudness after, SoundPart part) = await ConvertAsync(Path.Combine(source, job.Item.File), target, job.Item, token);
                 int ms = VorbisDurationMs(target);
                 lock (jobs)
                 {
@@ -153,7 +157,8 @@ public sealed class PackBuilder(Ffmpeg? ffmpeg, string toolVersion, Action<Build
                     MoveMarker(job.Json, "outroStartMs", part, ms);
                     job.Json["loudnessLufs"] = after.Lufs;
                     job.Json["truePeakDb"] = after.TruePeakDb;
-                    report(new BuildStep(++done, jobs.Count, string.Create(CultureInfo.InvariantCulture, $"{job.Item.File}: {before.Lufs:0.0} -> {after.Lufs:0.0} LUFS, {ms / 1000.0:0.0} s{Trimmed(part)}{(after.Lufs < TargetLufs + job.Item.GainDb - 0.5 ? " (kept quieter: strong peaks)" : "")}")));
+                    foreach (string field in Shaping) job.Json.Remove(field);       // they are in the sound now
+                    report(new BuildStep(++done, jobs.Count, string.Create(CultureInfo.InvariantCulture, $"{job.Item.File}: {before.Lufs:0.0} -> {after.Lufs:0.0} LUFS, {ms / 1000.0:0.0} s{Trimmed(part, job.Item)}{(after.Lufs < TargetLufs + job.Item.GainDb - 0.5 ? " (kept quieter: strong peaks)" : "")}")));
                 }
             }
             catch (BuildException e)
@@ -165,7 +170,8 @@ public sealed class PackBuilder(Ffmpeg? ffmpeg, string toolVersion, Action<Build
     }
 
     /// <summary>Cuts silence at both ends, keeping a little of it.</summary>
-    internal static SoundPart Trim(SoundPart sound)
+    /// <param name="sound">Where the sound first rises above the level of silence, and where it falls below it for good.</param>
+    public static SoundPart Trim(SoundPart sound)
     {
         double start = Math.Max(0, sound.Start - KeptBefore), end = Math.Min(sound.Length, sound.End + KeptAfter);
         if (end - start < ShortestAfterTrim) end = Math.Min(sound.Length, start + ShortestAfterTrim);
@@ -173,10 +179,31 @@ public sealed class PackBuilder(Ffmpeg? ffmpeg, string toolVersion, Action<Build
         return new SoundPart(start, end, sound.Length);
     }
 
-    private static string Trimmed(SoundPart part)
+    /// <summary>
+    /// The part of a file that plays: from and to where its author says, and where they say nothing, without the silence.
+    /// </summary>
+    /// <param name="sound">Where the sound of the file is, as <see cref="Ffmpeg.FindSoundAsync"/> found it.</param>
+    internal static SoundPart Kept(SoundPart sound, AudioItem item)
+    {
+        SoundPart automatic = Trim(sound);
+        if (item.TrimStartMs / 1000.0 >= sound.Length) throw new BuildException("It starts after the end of its file.");
+        double start = item.TrimStartMs / 1000.0 ?? automatic.Start, end = Math.Min(item.TrimEndMs / 1000.0 ?? automatic.End, sound.Length);
+        if (item.FadeOutMs > 0) end = Math.Min(end, sound.Length - BeforeTheEnd);
+        if (end - start < ShortestSound) throw new BuildException(string.Create(CultureInfo.InvariantCulture, $"Less than {ShortestSound} s is left between its start and its end."));
+        return new SoundPart(start, end, sound.Length);
+    }
+
+    /// <summary>Fades as long as asked, or as long as the sound allows: the fade-in first.</summary>
+    internal static Fades FadesOf(AudioItem item, SoundPart part)
+    {
+        double length = part.End - part.Start, fadeIn = Math.Min(item.FadeInMs / 1000.0, length);
+        return new Fades(fadeIn, Math.Min(item.FadeOutMs / 1000.0, length - fadeIn));
+    }
+
+    private static string Trimmed(SoundPart part, AudioItem item)
     {
         double cut = part.Start + part.Length - part.End;
-        return cut < 0.05 ? "" : string.Create(CultureInfo.InvariantCulture, $", {cut:0.0} s of silence cut");
+        return cut < 0.05 ? "" : string.Create(CultureInfo.InvariantCulture, $", {cut:0.0} s {(item.TrimStartMs == null && item.TrimEndMs == null ? "of silence " : "")}cut");
     }
 
     /// <summary>Authors place markers in their own file. One that was beyond its end stays so, and is reported later.</summary>
@@ -187,23 +214,32 @@ public sealed class PackBuilder(Ffmpeg? ffmpeg, string toolVersion, Action<Build
         json[field] = at <= part.Length * 1000 ? Math.Min(moved, newLengthMs) : moved;
     }
 
-    private async Task<(Loudness Before, Loudness After, SoundPart Part)> ConvertAsync(string source, string target, double gainDb, CancellationToken cancel)
+    private async Task<(Loudness Before, Loudness After, SoundPart Part)> ConvertAsync(string source, string target, AudioItem item, CancellationToken cancel)
     {
         Ffmpeg ffmpeg = Tool;
         Loudness before = await ffmpeg.MeasureAsync(source, cancel);
         if (before.Lufs < -70) throw new BuildException("The file is silent, or too short to measure (0.4 s at least).");
 
-        SoundPart part = Trim(await ffmpeg.FindSoundAsync(source, before.Lufs - SilenceBelowLoudness, cancel));
+        SoundPart part = Kept(await ffmpeg.FindSoundAsync(source, before.Lufs - SilenceBelowLoudness, cancel), item);
+        Fades fades = FadesOf(item, part);
+        if (item.TrimStartMs != null || item.TrimEndMs != null)
+        {
+            // What counts is how loud the part that plays is. The rest of the file may be far from it.
+            before = await ffmpeg.MeasureAsync(source, part, 0, null, cancel);
+            if (before.Lufs < -70) throw new BuildException("Between its start and its end the file is silent, or too short to measure (0.4 s at least).");
+        }
 
-        double wanted = TargetLufs + gainDb;
+        double wanted = TargetLufs + item.GainDb;
         double gain = wanted - before.Lufs, maxGain = gain + MaxExtraGainDb;
         double ceiling = StartCeilingDb;
         for (int attempt = 1; ; attempt++)
         {
             // Music that already has room is only turned up or down; the limiter steps in when peaks would not fit.
             bool limit = before.TruePeakDb + gain > ceiling;
-            await ffmpeg.EncodeAsync(source, target, part, gain, limit ? ceiling : null, cancel);
+            await ffmpeg.EncodeAsync(source, target, part, gain, limit ? ceiling : null, fades, cancel);
             Loudness after = await ffmpeg.MeasureAsync(target, cancel);
+            // A sound is as loud as it is between its fades. Counting them would have it, and later a game, turned up to make up for them.
+            if (fades != default) after = after with { Lufs = (await ffmpeg.MeasureAsync(source, part, gain, limit ? ceiling : null, cancel)).Lufs };
             double excess = after.TruePeakDb - MaxTruePeakDb;
 
             // Limiting takes some loudness away: make up for it, within reason. Spiky sound may stay a little quiet.

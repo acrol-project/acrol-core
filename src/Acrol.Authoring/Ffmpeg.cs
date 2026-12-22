@@ -16,6 +16,9 @@ public readonly record struct Loudness(double Lufs, double TruePeakDb);
 /// <summary>Where the sound of a file starts and ends, in seconds, and how long the file is.</summary>
 public readonly record struct SoundPart(double Start, double End, double Length);
 
+/// <summary>How long a sound takes to come up from nothing at its start and to go down to nothing at its end, in seconds. Both are even.</summary>
+public readonly record struct Fades(double In, double Out);
+
 /// <param name="Tags">The file's own labels, such as "title", by lower-case name.</param>
 public sealed record SoundInfo(TimeSpan Length, IReadOnlyDictionary<string, string> Tags);
 
@@ -89,9 +92,15 @@ public sealed class Ffmpeg
     }
 
     /// <summary>Measures a file as the stereo sound the pack will hold.</summary>
-    public async Task<Loudness> MeasureAsync(string file, CancellationToken cancel)
+    public Task<Loudness> MeasureAsync(string file, CancellationToken cancel) => MeasureAsync(file, ToStereo, cancel);
+
+    /// <summary>Measures what <see cref="EncodeAsync"/> would write from a part of a file, before any fade.</summary>
+    public Task<Loudness> MeasureAsync(string file, SoundPart part, double gainDb, double? ceilingDb, CancellationToken cancel) =>
+        MeasureAsync(file, Chain(part, gainDb, ceilingDb, default), cancel);
+
+    private async Task<Loudness> MeasureAsync(string file, string filter, CancellationToken cancel)
     {
-        (int code, _, string log) = await RunAsync([.. Input(file), "-af", ToStereo + ",loudnorm=print_format=json", "-f", "null", "-"], cancel);
+        (int code, _, string log) = await RunAsync([.. Input(file), "-af", filter + ",loudnorm=print_format=json", "-f", "null", "-"], cancel);
         if (code != 0) throw Unreadable(file, log);
         return new Loudness(Value("input_i"), Value("input_tp"));
 
@@ -129,8 +138,18 @@ public sealed class Ffmpeg
 
     private static double Number(Match m, int group) => double.Parse(m.Groups[group].Value, CultureInfo.InvariantCulture);
 
-    /// <summary>Writes a part of a file as 48 kHz stereo Ogg Vorbis with a fixed change of level, holding peaks under a ceiling when one is given.</summary>
-    public async Task EncodeAsync(string source, string target, SoundPart part, double gainDb, double? ceilingDb, CancellationToken cancel)
+    /// <summary>
+    /// Writes a part of a file as 48 kHz stereo Ogg Vorbis with a fixed change of level, holding peaks under a ceiling when one is given,
+    /// and fading in and out when asked.
+    /// </summary>
+    public async Task EncodeAsync(string source, string target, SoundPart part, double gainDb, double? ceilingDb, Fades fades, CancellationToken cancel)
+    {
+        (int code, _, string log) = await RunAsync(
+            [.. Input(source), "-af", Chain(part, gainDb, ceilingDb, fades), "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact", "-c:a", "libvorbis", "-q:a", "6", "-f", "ogg", "-y", target], cancel);
+        if (code != 0) throw Unreadable(source, log);
+    }
+
+    private static string Chain(SoundPart part, double gainDb, double? ceilingDb, Fades fades)
     {
         string filter = string.Create(CultureInfo.InvariantCulture, $"{ToStereo},volume={gainDb:0.###}dB");
         if (part.Start > 0 || part.End < part.Length)
@@ -138,10 +157,10 @@ public sealed class Ffmpeg
         // The limiter works at four times the rate so that it also sees peaks between samples.
         if (ceilingDb is double ceiling)
             filter += string.Create(CultureInfo.InvariantCulture, $",aresample=192000,alimiter=limit={Math.Pow(10, ceiling / 20):0.#####}:level=0:latency=1,aresample=48000");
-
-        (int code, _, string log) = await RunAsync(
-            [.. Input(source), "-af", filter, "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact", "-c:a", "libvorbis", "-q:a", "6", "-f", "ogg", "-y", target], cancel);
-        if (code != 0) throw Unreadable(source, log);
+        // Last, so that the limiter treats the sound as it does without them. ffmpeg's own fade is even ("tri") unless told otherwise.
+        if (fades.In > 0) filter += string.Create(CultureInfo.InvariantCulture, $",afade=t=in:st=0:d={fades.In:0.###}");
+        if (fades.Out > 0) filter += string.Create(CultureInfo.InvariantCulture, $",afade=t=out:st={Math.Max(0, part.End - part.Start - fades.Out):0.###}:d={fades.Out:0.###}");
+        return filter;
     }
 
     /// <summary>Resizes a PNG to a square.</summary>

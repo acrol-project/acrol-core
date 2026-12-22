@@ -59,6 +59,21 @@ namespace Acrol.Core.Model
 
         /// <summary>Computed by "acrol build".</summary>
         public double? TruePeakDb { get; internal set; }
+
+        /// <summary>Where the sound starts in its author's file. Null lets "acrol build" cut the silence there. Source packs only.</summary>
+        public int? TrimStartMs { get; internal set; }
+
+        /// <summary>Where the sound ends in its author's file. Null lets "acrol build" cut the silence there. Source packs only.</summary>
+        public int? TrimEndMs { get; internal set; }
+
+        /// <summary>How long the sound takes to come up from nothing, evenly. Source packs only.</summary>
+        public int FadeInMs { get; internal set; }
+
+        /// <summary>How long the sound takes to go down to nothing, evenly. Source packs only.</summary>
+        public int FadeOutMs { get; internal set; }
+
+        /// <summary>Whether its author chose where it starts or ends, or gave it a fade.</summary>
+        public bool IsShaped => TrimStartMs != null || TrimEndMs != null || FadeInMs > 0 || FadeOutMs > 0;
     }
 
     public sealed class Track : AudioItem

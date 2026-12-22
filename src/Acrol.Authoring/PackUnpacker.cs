@@ -152,13 +152,13 @@ internal sealed class BuiltNote
 
     /// <summary>
     /// What was measured for a sound when it was built, or null when it has to be encoded: it is new, its file is no
-    /// longer the same, or it is wanted louder or quieter than it was made.
+    /// longer the same, it is wanted louder or quieter than it was made, or it is to start, end or fade elsewhere.
     /// </summary>
     public IReadOnlyDictionary<string, JToken>? Unchanged(string folder, AudioItem item, double targetLufs)
     {
         try
         {
-            if (TargetLufs != targetLufs || _sounds[item.File] is not JObject known) return null;
+            if (TargetLufs != targetLufs || item.IsShaped || _sounds[item.File] is not JObject known) return null;
             if ((string?)(known["sha256"] as JValue) is not { } hash || known["gainDb"]?.Type is not (JTokenType.Float or JTokenType.Integer) || (double)known["gainDb"]! != item.GainDb) return null;
             var measured = new Dictionary<string, JToken>();
             foreach (string field in Computed)

@@ -209,6 +209,15 @@ public sealed class UnpackTests : IDisposable
         Change(json => ((JObject)json["tracks"]![2]!).Remove("gainDb"));
         Assert.False(Needed());
 
+        // To start, end or fade elsewhere.
+        foreach (string field in (string[])["trimStartMs", "trimEndMs", "fadeInMs", "fadeOutMs"])
+        {
+            Change(json => json["tracks"]![2]![field] = 1500);
+            Assert.True(Needed());
+            Change(json => ((JObject)json["tracks"]![2]!).Remove(field));
+            Assert.False(Needed());
+        }
+
         // No small logo: it is made from the logo.
         Change(json => json.Remove("logoSmall"));
         Assert.True(Needed());

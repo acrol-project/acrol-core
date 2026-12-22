@@ -124,6 +124,20 @@ namespace Acrol.Core.Packs
                 if (t.IntroEndMs > t.OutroStartMs) found.Error("out-of-range", $"tracks[{i}].outroStartMs", "The outro starts before the intro ends.");
             }
 
+            void Shaped<T>(string list, IReadOnlyList<T> items) where T : AudioItem
+            {
+                for (int i = 0; i < items.Count; i++)
+                {
+                    if (items[i].TrimEndMs <= items[i].TrimStartMs) found.Error("out-of-range", $"{list}[{i}].trimEndMs", "It ends before it starts.");
+                    // A built pack has these in its sound already. Left in, they would be applied a second time when it is changed.
+                    if (pack.IsBuilt && items[i].IsShaped) found.Warn("unused-field", $"{list}[{i}]", "trimStartMs, trimEndMs, fadeInMs and fadeOutMs are for source packs. Ignored.");
+                }
+            }
+            Shaped("tracks", pack.Tracks);
+            Shaped("segments", pack.Segments);
+            Shaped("idents", pack.Idents);
+            Shaped("ads", pack.Ads);
+
             for (int i = 0; i < pack.Idents.Count; i++)
                 if (pack.Idents[i].DurationMs < ShortIdentMs)
                     found.Warn("short-ident", $"idents[{i}].file", "Shorter than 3 seconds. A game may overlap items, so the songs around it can play over each other.");

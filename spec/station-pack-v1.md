@@ -27,7 +27,7 @@ Game backends accept built packs only.
 
 A built pack can be unpacked into a folder, changed there, and built again. The ACROL app does this when a player edits a station. Such a folder is a source pack with one more file, `.acrol-built.json`, which lists the sounds that came out of the first build.
 
-`acrol build` copies each of these sounds as it is, with the values that were measured for it, as long as its file and its `gainDb` are unchanged. It encodes only what is new or changed, so nothing is compressed twice. A folder in which nothing has to be encoded is built without ffmpeg. Without the file, every sound is encoded again. The file is not part of the format, and no pack contains it.
+`acrol build` copies each of these sounds as it is, with the values that were measured for it, as long as its file and its `gainDb` are unchanged and it has none of `trimStartMs`, `trimEndMs`, `fadeInMs` and `fadeOutMs`. It encodes only what is new or changed, so nothing is compressed twice. A folder in which nothing has to be encoded is built without ffmpeg. Without the file, every sound is encoded again. The file is not part of the format, and no pack contains it.
 
 When the result differs from the pack that was unpacked, `acrol build` adds `"x-acrol-edit": { "original": "sha256:..." }` to it: the `contentHash` of the pack as it was before. A station that is changed several times keeps naming the first one. Tools may use this to tell a changed station from its author's version. Unpacked and built again without a change, a pack keeps its `contentHash`.
 
@@ -68,11 +68,19 @@ Tracks, segments, idents and ads all have these.
 | `file` | yes | |
 | `gainDb` | | Louder or quieter than the automatic level, from -24 to 24. Default 0. |
 | `weight` | | How often it is picked compared with the others in its list. Default 1. |
+| `trimStartMs`, `trimEndMs` | | Where the sound starts and ends, as positions in your own file. Source packs only. Without one, `acrol build` cuts the silence at that end. |
+| `fadeInMs`, `fadeOutMs` | | How long the sound takes to come up from nothing at its start, and to go down to nothing at its end: 0 to 60000. Default 0. Source packs only. |
 | `durationMs`, `loudnessLufs`, `truePeakDb` | built packs | Computed by `acrol build`. |
 
 `acrol build` brings every file to -16 LUFS plus its `gainDb`, with a true peak of at most -1 dBTP. Files with room for it are only turned up or down. A limiter holds back peaks that would not fit, and sound with very strong peaks may stay a little quieter.
 
 It also cuts silence at the start and end of every file: whatever stays more than 40 dB below the file's own loudness. A little is kept (0.05 s before, 0.25 s after), pauses inside a file are not touched, and no file is cut to less than three seconds, so a padded ident keeps its padding up to there. `introEndMs` and `outroStartMs` are moved to match, so always give them as positions in your own file.
+
+`trimStartMs` and `trimEndMs` say where a sound starts and ends instead. Each replaces the automatic cut at its own end only, and is taken as it is: nothing is kept before or after it, and the three seconds do not apply. `"trimStartMs": 0` keeps a file from its very first moment. At least 0.4 s must be left. The loudness is then that of the part that plays.
+
+`fadeInMs` and `fadeOutMs` fade the sound in and out evenly: the level rises or falls in a straight line. Fades that are longer than the sound are shortened, the fade-out first. `loudnessLufs` is measured before the fades, so that a sound with long fades is as loud between them as the others.
+
+All four are applied by `acrol build` and are not part of a built pack: there they are in the sound itself.
 
 In a built pack `gainDb` is already part of the audio. A backend must not apply it again. It may bring the whole pack to the level of its game, keeping the differences that `gainDb` asks for. The measured values describe the file in the pack.
 

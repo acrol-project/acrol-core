@@ -11,6 +11,9 @@
     "durationMs": { "type": "integer", "minimum": 1, "description": "Computed by 'acrol build'." },
     "loudnessLufs": { "type": "number", "minimum": -100, "maximum": 10, "description": "Computed by 'acrol build'." },
     "truePeakDb": { "type": "number", "minimum": -200, "maximum": 20, "description": "Computed by 'acrol build'." },
+    "trimStartMs": { "type": "integer", "minimum": 0, "description": "Where the sound starts in its file. Source packs only." },
+    "trimEndMs": { "type": "integer", "minimum": 1, "description": "Where the sound ends in its file. Source packs only." },
+    "fadeMs": { "type": "integer", "minimum": 0, "maximum": 60000, "default": 0, "description": "Source packs only." },
     "probability": { "type": "number", "minimum": 0, "maximum": 1 },
 
     "station": {
@@ -87,7 +90,11 @@
         "weight": { "$ref": "#/$defs/weight" },
         "durationMs": { "$ref": "#/$defs/durationMs" },
         "loudnessLufs": { "$ref": "#/$defs/loudnessLufs" },
-        "truePeakDb": { "$ref": "#/$defs/truePeakDb" }
+        "truePeakDb": { "$ref": "#/$defs/truePeakDb" },
+        "trimStartMs": { "$ref": "#/$defs/trimStartMs" },
+        "trimEndMs": { "$ref": "#/$defs/trimEndMs" },
+        "fadeInMs": { "$ref": "#/$defs/fadeMs" },
+        "fadeOutMs": { "$ref": "#/$defs/fadeMs" }
       }
     },
 
@@ -105,7 +112,11 @@
         "weight": { "$ref": "#/$defs/weight" },
         "durationMs": { "$ref": "#/$defs/durationMs" },
         "loudnessLufs": { "$ref": "#/$defs/loudnessLufs" },
-        "truePeakDb": { "$ref": "#/$defs/truePeakDb" }
+        "truePeakDb": { "$ref": "#/$defs/truePeakDb" },
+        "trimStartMs": { "$ref": "#/$defs/trimStartMs" },
+        "trimEndMs": { "$ref": "#/$defs/trimEndMs" },
+        "fadeInMs": { "$ref": "#/$defs/fadeMs" },
+        "fadeOutMs": { "$ref": "#/$defs/fadeMs" }
       }
     },
 
@@ -120,7 +131,11 @@
         "weight": { "$ref": "#/$defs/weight" },
         "durationMs": { "$ref": "#/$defs/durationMs" },
         "loudnessLufs": { "$ref": "#/$defs/loudnessLufs" },
-        "truePeakDb": { "$ref": "#/$defs/truePeakDb" }
+        "truePeakDb": { "$ref": "#/$defs/truePeakDb" },
+        "trimStartMs": { "$ref": "#/$defs/trimStartMs" },
+        "trimEndMs": { "$ref": "#/$defs/trimEndMs" },
+        "fadeInMs": { "$ref": "#/$defs/fadeMs" },
+        "fadeOutMs": { "$ref": "#/$defs/fadeMs" }
       }
     },
 
@@ -134,7 +149,11 @@
         "weight": { "$ref": "#/$defs/weight" },
         "durationMs": { "$ref": "#/$defs/durationMs" },
         "loudnessLufs": { "$ref": "#/$defs/loudnessLufs" },
-        "truePeakDb": { "$ref": "#/$defs/truePeakDb" }
+        "truePeakDb": { "$ref": "#/$defs/truePeakDb" },
+        "trimStartMs": { "$ref": "#/$defs/trimStartMs" },
+        "trimEndMs": { "$ref": "#/$defs/trimEndMs" },
+        "fadeInMs": { "$ref": "#/$defs/fadeMs" },
+        "fadeOutMs": { "$ref": "#/$defs/fadeMs" }
       }
     },
 

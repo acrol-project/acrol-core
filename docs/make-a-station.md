@@ -27,7 +27,7 @@ my-station\
     second.flac
 ```
 
-Songs can be WAV, FLAC, MP3 or Ogg Vorbis. Simple file names without accents save you trouble. You don't have to even out the volume or cut silence at the start and end: `acrol build` does both, and never changes your own files.
+Songs can be WAV, FLAC, MP3 or Ogg Vorbis. Simple file names without accents save you trouble. You don't have to even out the volume or cut silence at the start and end: `acrol build` does both, and never changes your own files. To choose yourself where a sound starts or ends, or to fade it in or out, give it `trimStartMs`, `trimEndMs`, `fadeInMs` or `fadeOutMs`; the ACROL app has a timeline for this.
 
 Two or three songs are enough to try things out. For a station you will keep, more is better, since songs repeat.
 
