@@ -152,7 +152,6 @@ namespace Acrol.Core.Packs
             Image("logo", pack.Logo, 512);
             Image("logoSmall", pack.LogoSmall, 128);
             Image("logoMono", pack.LogoMono, 128);
-            if (pack.LogoMono == null) found.Warn("no-mono-logo", "", "There is no \"logoMono\". Games that show flat wheel icons will fall back to something less good.");
 
             void Image(string field, string? path, int size)
             {

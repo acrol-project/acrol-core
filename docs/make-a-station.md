@@ -58,12 +58,16 @@ Copy this into `station.json` with any text editor, and change it to match your 
 
 | File | Size | Used for |
 |---|---|---|
-| `logo.png` | 512x512 | The station's full-colour logo. Required. |
-| `logo-mono.png` | 128x128 | The icon on the radio wheel. Optional, but you will want it. |
+| `logo.png` | 512x512 | The station's logo. Required. |
+| `logo-mono.png` | 128x128 | The icon on the radio wheel, in one colour. Optional. |
 
-The wheel icon has one colour: light parts of `logo-mono.png` become white, and everything else becomes black. It is also round, so keep the corners empty. Bold, simple shapes work best; the icon is small.
+Without `logo-mono.png`, the wheel shows the logo. In GTA V it is drawn in a few flat colours, eight at most, so a drawing comes out well and a photograph comes out like a poster.
 
-Draw them in any image editor, or let ffmpeg make both from a picture:
+With `logo-mono.png`, the wheel shows that: its light parts become white, and everything else becomes black. The game's own stations are white on black, so this is what blends in best.
+
+Either way the icon is round, so keep the corners empty. Bold, simple shapes work best; the icon is small.
+
+Draw them in any image editor, or let ffmpeg make them from a picture:
 
 ```powershell
 ffmpeg -i cover.jpg -vf "scale=512:512:force_original_aspect_ratio=increase,crop=512:512" -frames:v 1 -update 1 my-station\logo.png

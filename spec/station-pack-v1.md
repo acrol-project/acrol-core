@@ -46,8 +46,8 @@ When the result differs from the pack that was unpacked, `acrol build` adds `"x-
 | `language` | | Language code such as `"en"` or `"fr-CA"`. |
 | `authors` | | List of names. |
 | `logo` | yes | PNG, 512x512. |
-| `logoSmall` | | PNG, 128x128. Made from `logo` by `acrol build` when missing. |
-| `logoMono` | recommended | PNG, 128x128, white on transparent. Wheel icons are often a single flat shape. |
+| `logoSmall` | | PNG, 128x128. The logo for small places, such as a radio wheel. Made from `logo` by `acrol build` when missing. |
+| `logoMono` | | PNG, 128x128, white on transparent. A game whose own stations have one-colour icons shows this one, so that the station blends in. Without it, such a game shows `logoSmall`, as well as it can draw it. |
 | `source` | | Where the music comes from: `{ "type": "local" }`, which is also the default. No other value exists in version 1. |
 | `hosts` | | See below. |
 | `tracks` | yes | At least one. |
@@ -165,7 +165,6 @@ The codes are stable. The wording of messages is not.
 | `file-name-case` | warning | Capital letters differ between the manifest and the file. |
 | `unused-field` | warning | A field that has no effect there. |
 | `short-ident` | warning | An ident under three seconds. |
-| `no-mono-logo` | warning | No `logoMono`. |
 
 Audio files are checked by extension only. `acrol build` is what decodes them.
 

@@ -29,7 +29,7 @@
         "authors": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 80 } },
         "logo": { "$ref": "#/$defs/path", "description": "PNG, 512x512." },
         "logoSmall": { "$ref": "#/$defs/path", "description": "PNG, 128x128. Made by 'acrol build' when missing." },
-        "logoMono": { "$ref": "#/$defs/path", "description": "PNG, 128x128, white on transparent." },
+        "logoMono": { "$ref": "#/$defs/path", "description": "PNG, 128x128, white on transparent. For games whose own stations have one-colour icons." },
         "source": { "$ref": "#/$defs/source" },
         "build": { "$ref": "#/$defs/build" },
         "hosts": { "type": "array", "items": { "$ref": "#/$defs/host" } },
